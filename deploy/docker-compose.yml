@@ -1,0 +1,48 @@
+# Runs all of Splee from prebuilt images. The README's quick start uses it. The compose file in the repo root is only the
+# development database.
+name: splee-app
+services:
+  web:
+    image: ghcr.io/iweisc/splee-web:${SPLEE_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      # Loopback only. Put an HTTPS proxy in front of it before other people use it.
+      - "127.0.0.1:3333:3333"
+
+  # The web image proxies to http://api:8787, so this service has to keep its name.
+  api:
+    image: ghcr.io/iweisc/splee-api:${SPLEE_VERSION:-latest}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://splee:splee@db:5432/splee
+      APP_SECRET: ${APP_SECRET:?Set APP_SECRET in .env, for example to the output of openssl rand -hex 32}
+      BIND_ADDR: 0.0.0.0:8787
+    volumes:
+      # Keeps Claude Code and its sign-in across updates.
+      - home:/home/splee
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    # No published port, so only the API reaches it and the password can stay simple.
+    environment:
+      POSTGRES_USER: splee
+      POSTGRES_PASSWORD: splee
+      POSTGRES_DB: splee
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U splee"]
+      interval: 5s
+      retries: 20
+    volumes:
+      - db:/var/lib/postgresql/data
+
+volumes:
+  db:
+  home:
