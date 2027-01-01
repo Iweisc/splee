@@ -118,9 +118,24 @@ pub async fn ask<T: DeserializeOwned>(state: &AppState, run: Option<&Ctx>, call:
             (None, Some(error)) => problem = error,
             (None, None) => problem = "no structured answer".into(),
         }
+        if let Some(message) = sign_in_error(&problem) {
+            return Err(anyhow!(message));
+        }
         tracing::warn!(try_no, %problem, "claude returned no usable answer");
     }
     Err(anyhow!("Claude did not return a usable answer ({problem})"))
+}
+
+/// What to do about a CLI that isn't signed in or whose key was turned down. Most people who see it just installed Splee and
+/// skipped the sign-in, and the CLI's own "Please run /login" doesn't say where. The CLI marks these only by their text.
+fn sign_in_error(problem: &str) -> Option<String> {
+    let signed_out = ["Not logged in", "Invalid API key", "Failed to authenticate"].iter().any(|start| problem.starts_with(start));
+    signed_out.then(|| {
+        format!(
+            "Splee can't sign in to Claude ({problem}). On the server, run `docker compose exec api claude`, or `claude` if you don't use \
+             Docker, and sign in. If you set ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, check it. Then try again."
+        )
+    })
 }
 
 /// One attempt and no retry, for callers that pay per message and cap their spend: the answer, if it parsed as `T`, and
@@ -308,4 +323,19 @@ fn short_url(url: &str) -> String {
     let rest = url.split("://").nth(1).unwrap_or(url);
     let rest = rest.strip_prefix("www.").unwrap_or(rest).trim_end_matches('/');
     if rest.chars().count() > 60 { format!("{}…", rest.chars().take(59).collect::<String>()) } else { rest.to_string() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sign_in_error;
+
+    #[test]
+    fn a_signed_out_cli_says_where_to_sign_in() {
+        // What Claude Code 2.1 answers without a sign-in, with a bad key and with a bad token.
+        for problem in ["Not logged in · Please run /login", "Invalid API key · Fix external API key", "Failed to authenticate. API Error: 401 OAuth access token is invalid."] {
+            let message = sign_in_error(problem).expect(problem);
+            assert!(message.contains(problem) && message.contains("docker compose exec api claude"), "{message}");
+        }
+        assert_eq!(sign_in_error("the answer did not match the schema: missing field `email`"), None);
+    }
 }
