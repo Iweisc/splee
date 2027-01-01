@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8787";
 
 const nextConfig: NextConfig = {
+  // Only the Docker image sets this. `next start`, which everyone else runs, doesn't work with standalone output.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   // Same-origin proxy so the session cookie set by the Rust API works without CORS.
   // MCP clients look for the OAuth metadata at the public origin's root, which the API serves under /api.
   async rewrites() {

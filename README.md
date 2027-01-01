@@ -61,26 +61,27 @@ It runs on your machine or server, with your own Claude subscription and mailbox
 
 ## Quick start
 
-You need:
-
-- Docker, for Postgres.
-- [Rust](https://rustup.rs) 1.93 or newer.
-- Node.js 20 or newer and [pnpm](https://pnpm.io).
-- The [Claude Code CLI](https://docs.claude.com/en/docs/claude-code), signed in. Running `claude` in your shell must work.
-
-From the repo root, run each of these in its own terminal:
+You need [Docker](https://docs.docker.com/get-docker/) and a Claude subscription or an Anthropic API key.
 
 ```sh
-docker compose up -d                                  # Postgres on 127.0.0.1:55432 (dev password, loopback only)
-(cd backend && cp -n .env.example .env && cargo run)  # API on 127.0.0.1:8787, runs migrations on start
-(cd frontend && pnpm install && pnpm dev)             # app on http://localhost:3333
+mkdir splee && cd splee
+curl -fsSLO https://raw.githubusercontent.com/Iweisc/splee/main/deploy/docker-compose.yml
+echo "APP_SECRET=$(openssl rand -hex 32)" > .env
+docker compose up -d
+docker compose exec api claude   # sign in to Claude, then type /exit
 ```
 
-Open http://localhost:3333, sign up and paste a website. The first account in an organization is its owner. To fill the company database, add `OPERATOR_EMAILS=<the email you signed up with>` to `backend/.env`, restart the API and load a small country like LU from a project's Companies page.
+Open http://localhost:3333, sign up and paste a website. The first account in an organization is its owner.
+
+The first start takes a minute or two, because it installs Claude Code in the `api` container. If the last command says `claude` isn't found, wait a little and run it again. To use an API key instead of signing in, skip that command, add `ANTHROPIC_API_KEY=<your key>` to `.env` and run `docker compose up -d` again.
+
+Every setting under [Configuration](#configuration) goes in the same `.env`. To fill the company database, add `OPERATOR_EMAILS=<the email you signed up with>`, run `docker compose up -d` and load a small country like LU from a project's Companies page. To update, run `docker compose pull && docker compose up -d`.
+
+To run Splee from source, see [Development](#development).
 
 ## Configuration
 
-The backend reads `backend/.env`, and the frontend reads its own environment.
+With Docker, settings go in the `.env` beside `docker-compose.yml`. From source, the backend reads `backend/.env`, and the frontend reads its own environment.
 
 | Variable | Default | What it does |
 |---|---|---|
@@ -126,7 +127,7 @@ bird reads X with the cookies of a browser that is logged into x.com, so the age
 
 ## Running it for real
 
-The quick start is for your own machine. To run Splee for a team:
+The quick start is for your own machine. To run Splee for a team with Docker, keep the quick start's setup and set `PUBLIC_URL`, `OPEN_SIGNUP` and `PUBLIC_AGENT` in `.env` as step 2 describes, then follow the steps from HTTPS on. To run it without Docker, follow all of them:
 
 1. **Postgres.** Use a database with its own strong password. The compose file's password is public and only meant for local development.
 2. **Backend.** Build it with `(cd backend && cargo build --release)` and start it with `(cd backend && ./target/release/splee)` as a user whose `claude` CLI is signed in. It reads `.env` from the directory it starts in and applies migrations on start. Set `DATABASE_URL` to that database, `PUBLIC_URL` to the `https://` address people will use and `APP_SECRET` to the output of `openssl rand -hex 32`. With an `https://` `PUBLIC_URL` the API refuses the example secret and makes the sign-in cookie HTTPS-only. Set `OPEN_SIGNUP=false` too, so the first account can still sign up and everyone after it needs an invite, and `PUBLIC_AGENT=false` unless you want strangers to try the demo. Keep `BIND_ADDR` on loopback or a private network, because browsers only need to reach the frontend.
@@ -168,6 +169,14 @@ Every backend process runs the workers: the agent queue, the sender every 30 sec
 The extension lives in `extension/`. In Chrome or Edge, turn on Developer mode on the extensions page and load that folder unpacked. In Firefox, load `extension/manifest.json` as a temporary add-on from `about:debugging`. `npm run -s package` in `extension/` builds a zip to share. Sign in with your Splee address and an API key from the API keys page, which also has a shortcut to create one. The extension reads a page only when you open it, and only what that page already shows.
 
 ## Development
+
+To run Splee from source you need Docker for Postgres, [Rust](https://rustup.rs) 1.93 or newer, Node.js 20 or newer with [pnpm](https://pnpm.io), and the [Claude Code CLI](https://docs.claude.com/en/docs/claude-code), signed in. From the repo root, run each of these in its own terminal and open http://localhost:3333:
+
+```sh
+docker compose up -d                                  # Postgres on 127.0.0.1:55432 (dev password, loopback only)
+(cd backend && cp -n .env.example .env && cargo run)  # API on 127.0.0.1:8787, runs migrations on start
+(cd frontend && pnpm install && pnpm dev)             # app on http://localhost:3333
+```
 
 These are the checks CI runs. Run them before you open a pull request:
 
