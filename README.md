@@ -4,7 +4,7 @@
 
 ![Splee: a campaign's leads, then a hot reply in the inbox with a drafted answer and booking link](docs/media/demo.gif)
 
-[Watch it in full quality (mp4)](docs/media/demo.mp4)
+[Website](https://iweisc.github.io/splee/) | [Quick start](#quick-start) | [Everything Splee does](docs/features.md) | [Demo video (mp4)](docs/media/demo.mp4)
 
 <table>
   <tr>
@@ -60,7 +60,7 @@ To run Splee from source, see [Development](#development).
 
 **Is Splee an open-source alternative to Explee?** Yes. Explee is a hosted AI cold email agent, and Splee does the same job from your own server: you paste a website and get buyer segments, leads, written emails and answered replies. Splee is free under the AGPL and sends from your own mailboxes.
 
-**Can it replace Instantly, Smartlead or lemlist?** Yes. As self-hosted cold email software, Splee rotates mailboxes under daily limits, warms them up, threads follow-ups, A/B tests angles and shows every reply in one inbox. It also finds the leads and writes the emails. Paste an API key from any of the three and your campaigns, leads and blocklist come over.
+**Can it replace Instantly, Smartlead or lemlist?** Yes. As self-hosted cold email software, Splee rotates mailboxes under daily limits, warms them up, threads follow-ups, A/B tests angles and shows every reply in one inbox. It also finds the leads and writes the emails. Paste an API key from any of the three and your campaigns, leads and blocklist come over. The website compares Splee with [Instantly](https://iweisc.github.io/splee/instantly-alternative/), [Smartlead](https://iweisc.github.io/splee/smartlead-alternative/), [lemlist](https://iweisc.github.io/splee/lemlist-alternative/) and [Apollo](https://iweisc.github.io/splee/apollo-alternative/), with prices and limits.
 
 **Is it an AI SDR?** Yes. The agent researches your market, finds decision makers, writes to each one, classifies the replies and answers interested leads with your booking link. You choose whether it waits for your approval on every draft.
 
