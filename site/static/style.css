@@ -1,0 +1,88 @@
+@font-face { font-family: "Schibsted Grotesk"; src: url("schibsted-grotesk.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+
+:root { --sky: #dfe9f3; --paper: #fff; --ink: #172647; --soft: #4b5a78; --line: #b9c8da; --red: #bd2c1b; --mark: #ffe58a; }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--sky); color: var(--ink); font: 400 1.0625rem/1.6 "Schibsted Grotesk", system-ui, sans-serif; text-wrap: pretty; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+h1, h2, h3 { line-height: 1.15; text-wrap: balance; margin: 0; }
+h2 { font-size: clamp(1.6rem, 3.2vw, 2.1rem); font-weight: 750; letter-spacing: -0.02em; }
+h3 { font-size: 1.125rem; font-weight: 700; }
+p { margin: 0; }
+img, video { display: block; width: 100%; height: auto; }
+
+.wrap { max-width: 70rem; margin-inline: auto; padding-inline: 1.25rem; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.5rem; padding-block: 1.25rem; }
+.top .name { margin-right: auto; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; }
+
+/* The pitch is a cold email to the visitor. The letter keeps the plain mail-client font on purpose: real ones are sent that way. */
+.pitch { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 0 2.5rem; padding-block: 1rem 4rem; align-items: start; }
+.letter { background: var(--paper); border-radius: 3px; box-shadow: 0 1px 0 var(--line), 0 18px 40px -24px rgb(23 38 71 / 0.45); }
+.letter header { padding: clamp(1.25rem, 4vw, 2.5rem) clamp(1.25rem, 4vw, 2.75rem) 1.25rem; border-bottom: 1px solid var(--line); }
+.letter h1 { font-size: clamp(1.9rem, 5vw, 3.1rem); font-weight: 800; letter-spacing: -0.035em; }
+.letter dl { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.9rem; margin: 1.25rem 0 0; color: var(--soft); font-size: 0.975rem; }
+.letter dd { margin: 0; color: var(--ink); }
+.letter .text { display: grid; gap: 1.1em; max-width: 42rem; padding: 1.75rem clamp(1.25rem, 4vw, 2.75rem) clamp(1.5rem, 4vw, 2.5rem); font: 400 1.0625rem/1.6 Arial, Helvetica, sans-serif; }
+.letter mark { background: linear-gradient(transparent 8%, var(--mark) 8% 92%, transparent 92%); color: inherit; }
+.notes { display: grid; gap: 1.5rem; margin: 0; padding: 12.5rem 0 0; list-style: none; font-size: 0.95rem; line-height: 1.5; }
+.notes li { padding-left: 1rem; border-left: 4px solid var(--mark); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.button { display: inline-block; padding: 0.7rem 1.2rem; border: 2px solid var(--red); border-radius: 3px; background: var(--red); color: #fff; font: 700 1rem/1.3 "Schibsted Grotesk", system-ui, sans-serif; text-decoration: none; }
+.button:hover { background: #9c2114; border-color: #9c2114; }
+.button.quiet { background: transparent; border-color: var(--ink); color: var(--ink); }
+.button.quiet:hover { background: var(--ink); color: #fff; }
+
+.film { background: var(--ink); padding-block: clamp(1.5rem, 5vw, 4rem); }
+.film figcaption { margin-top: 0.9rem; color: #cfdcec; font-size: 0.95rem; }
+figure { margin: 0; }
+
+section { padding-block: clamp(3rem, 7vw, 5rem); }
+section > .wrap > h2 + * { margin-top: 1.25rem; }
+.lede { max-width: 42rem; }
+.paper { background: var(--paper); }
+
+.code { position: relative; max-width: 52rem; }
+pre { margin: 0; padding: 1.25rem; overflow-x: auto; border-radius: 3px; background: var(--ink); color: #eaf1f9; font: 400 0.9rem/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.code button { position: absolute; top: 0.6rem; right: 0.6rem; padding: 0.35rem 0.8rem; border: 0; border-radius: 3px; background: #fff; color: var(--ink); font: 700 0.875rem/1.3 inherit; font-family: inherit; cursor: pointer; }
+.after { max-width: 42rem; margin-top: 1.25rem; }
+
+.does { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 1.5rem clamp(1.5rem, 5vw, 4rem); align-items: center; }
+.does + .does { margin-top: clamp(2.5rem, 6vw, 4.5rem); }
+.does img { border: 1px solid var(--line); border-radius: 3px; }
+.does div > * + * { margin-top: 0.75rem; }
+
+.plain { max-width: 44rem; margin: 0; padding-left: 1.2rem; }
+.plain li + li { margin-top: 0.6rem; }
+.others { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; font-size: 1.2rem; font-weight: 650; }
+
+.page { background: var(--paper); padding-block: clamp(2.5rem, 6vw, 4.5rem); }
+.page h1 { max-width: 20ch; font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 800; letter-spacing: -0.035em; }
+.page h2 { margin-top: 3rem; }
+.page h1 + p { max-width: 42rem; margin-top: 1.25rem; font-size: 1.2rem; line-height: 1.55; }
+.page h2 + * { margin-top: 1rem; }
+.page p { max-width: 42rem; }
+.page p + p { margin-top: 1rem; }
+.choose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem clamp(1.5rem, 5vw, 4rem); margin-top: 2.5rem; }
+.choose h2 { margin-top: 0; font-size: 1.35rem; }
+.scroll { overflow-x: auto; }
+table { width: 100%; min-width: 38rem; border-collapse: collapse; }
+th, td { padding: 0.8rem 1.25rem 0.8rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+thead th { border-bottom: 2px solid var(--ink); font-size: 1.125rem; }
+tbody th { width: 24%; font-weight: 650; }
+.source { margin-top: 1rem; color: var(--soft); font-size: 0.95rem; }
+
+footer { padding-block: 2.5rem; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+footer p { flex-basis: 100%; color: var(--soft); }
+
+@media (max-width: 56rem) {
+  /* Room for the Copy button, which would otherwise cover the commands. */
+  pre { padding-top: 3.5rem; }
+  .pitch, .does, .choose { grid-template-columns: minmax(0, 1fr); }
+  .notes { padding-top: 1.75rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
