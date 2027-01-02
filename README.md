@@ -21,11 +21,11 @@
 
 Splee is a free, open-source AI SDR (an AI outbound agent) that you host yourself, modelled on [explee.com](https://explee.com). You paste your website. A Claude agent then researches your company, competitors and buyer segments, and finds matching companies and their decision makers on the web. It writes a personal cold email to each person and sends them from your own mailboxes within a daily email limit. It also reads the replies over IMAP and answers interested leads with your booking link.
 
-It runs on your machine or server, with your own Claude subscription and mailboxes. Nothing goes through a third-party outbound platform.
+It runs on your machine or server, with your own mailboxes and your own Claude or ChatGPT subscription. Nothing goes through a third-party outbound platform.
 
 ## Quick start
 
-You need [Docker](https://docs.docker.com/get-docker/) and a Claude subscription or an Anthropic API key.
+You need [Docker](https://docs.docker.com/get-docker/) and a Claude subscription or an Anthropic API key. To use ChatGPT instead, see [Running on Codex](#running-on-codex).
 
 ```sh
 mkdir splee && cd splee
@@ -43,6 +43,18 @@ Every setting under [Configuration](#configuration) goes in the same `.env`. To 
 
 To run Splee from source, see [Development](#development).
 
+### Running on Codex
+
+Splee can run on OpenAI's Codex instead of Claude, with a ChatGPT subscription or an OpenAI API key. Pick a GPT model in `.env` before the first `docker compose up -d`, and sign in to Codex instead of Claude:
+
+```sh
+echo "AGENT_MODEL=gpt-6.2-sol" >> .env
+docker compose up -d
+docker compose exec api codex login --device-auth
+```
+
+To use an API key, run `docker compose exec -T api codex login --with-api-key` with the key on its standard input. Codex reports tokens and not costs, so Splee works out each run's cost, and its spending limits, from OpenAI's API prices.
+
 ## Features
 
 - **Finds leads.** The agent profiles your company, proposes buyer segments, and finds matching companies and their decision makers. It flags the ones that are hiring, just raised money, use a competitor's tool or visited your site.
@@ -50,7 +62,7 @@ To run Splee from source, see [Development](#development).
 - **Sends from your mailboxes.** It rotates SMTP, Google and Microsoft mailboxes under daily limits, warms them up, and sends only on the days and hours you set.
 - **Answers replies.** It sorts replies into hot, question, not interested, out of office, unsubscribe or bounce, and drafts an answer with your booking link. You approve each one or let them go out.
 - **Protects your domain.** It keeps a suppression list, adds an unsubscribe link to every outreach email, checks DNS and blocklists, and pauses a mailbox that bounces too much.
-- **Runs on its own if you want.** Autopilot keeps campaigns stocked within a monthly Claude budget, and plays act when a company raises money, posts a job or visits your site.
+- **Runs on its own if you want.** Autopilot keeps campaigns stocked within a monthly AI budget, and plays act when a company raises money, posts a job or visits your site.
 - **Takes deals to won.** It has a pipeline with call briefs, close plans and follow-ups on quiet deals, or it sends hot leads to HubSpot, Salesforce, Pipedrive, Attio and other CRMs.
 - **Works from a chat.** An MCP server connects Claude, ChatGPT, Claude Code and Cursor. There's also a REST API, webhooks, and apps for Zapier, Make and n8n that you install from [`integrations/`](integrations).
 
@@ -79,7 +91,7 @@ With Docker, settings go in the `.env` beside `docker-compose.yml`. From source,
 | `PUBLIC_URL` | `http://localhost:3333` | Where the app is served. Used for unsubscribe, invite and inbox links in emails, and as the address ChatGPT and Claude.ai sign in to the MCP server at. An `https://` URL also makes the sign-in cookie HTTPS-only. |
 | `UNSUBSCRIBE_URL` | `PUBLIC_URL` | Where unsubscribe links in emails point, when the app itself isn't reachable from the internet. That host must serve `/unsubscribe/<token>` and pass `POST /api/unsubscribe/<token>` to the API. `deploy/unsubscribe-worker` is a Cloudflare Worker that does both and queues each unsubscribe until Splee takes it. |
 | `BIND_ADDR` | `127.0.0.1:8787` | Address the API listens on. |
-| `AGENT_MODEL` | `claude-sonnet-5-5` | Claude model for every agent run. |
+| `AGENT_MODEL` | `claude-sonnet-5-5` | Model for every agent run. One that starts with `gpt-`, like `gpt-6.2-sol`, runs on Codex instead of Claude. Website chat and describing companies in words use a small model of the same maker. |
 | `AGENT_CONCURRENCY` | `2` | How many agent runs execute at once. |
 | `SENDING_ENABLED` | `true` | `false` stops the sender, so approved emails, follow-ups, auto-replies and social posts wait. IMAP polling, agent runs and notification emails to your team still run. |
 | `OPEN_SIGNUP` | `true` | `false` makes sign-up invite-only once the first account exists. Every account can run agents on your Claude subscription, so turn this off on a public server. |
@@ -147,7 +159,7 @@ backend/   Rust: Axum 0.8, sqlx, Postgres. Runs the API and the background worke
 SPEC.md    Endpoints, data contract, agent pipeline and workers.
 ```
 
-The agent uses the local `claude` CLI through [`claude-agent-sdk-rs`](https://github.com/tyrchen/claude-agent-sdk-rs). Each call runs in a temp directory without your Claude settings. Research calls can only use web search and fetch, plus the X tools when `BIRD_BIN` is set. Finding companies can also search the company database once it holds rows. Finding companies and people can also list a company's open roles from its job board. Social runs search and read X, Reddit, Bluesky, Mastodon, Threads, YouTube, Stack Exchange, Discourse forums, Lemmy, Nostr, Tumblr, Hashnode and LinkedIn as the project's own connected accounts instead. Writing and classification calls get no tools.
+The agent uses the local `claude` CLI through [`claude-agent-sdk-rs`](https://github.com/tyrchen/claude-agent-sdk-rs). Each call runs in a temp directory without your Claude settings. With a GPT model it uses `codex app-server` instead, which gets no file access and can't run commands. Codex does read your `~/.codex` settings, so from source set `CODEX_HOME` in `backend/.env` to an empty folder and sign in there with `CODEX_HOME=<folder> codex login`. Research calls can only use web search and fetch, plus the X tools when `BIRD_BIN` is set. Finding companies can also search the company database once it holds rows. Finding companies and people can also list a company's open roles from its job board. Social runs search and read X, Reddit, Bluesky, Mastodon, Threads, YouTube, Stack Exchange, Discourse forums, Lemmy, Nostr, Tumblr, Hashnode and LinkedIn as the project's own connected accounts instead. Writing and classification calls get no tools.
 
 Every backend process runs the workers: the agent queue, the sender every 30 seconds, the IMAP poller, the text sender and the warmup sender every 60 seconds, the social poster and autopilot every 10 minutes, the hourly campaign optimizer and the notification digests. Run one backend per database. `SENDING_ENABLED=false` only stops the senders, warmup included, so a second backend would still poll mailboxes and process replies.
 

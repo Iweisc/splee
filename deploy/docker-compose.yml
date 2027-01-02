@@ -25,7 +25,7 @@ services:
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET in .env, for example to the output of openssl rand -hex 32}
       BIND_ADDR: 0.0.0.0:8787
     volumes:
-      # Keeps Claude Code and its sign-in across updates.
+      # Keeps Claude Code or Codex and its sign-in across updates.
       - home:/home/splee
 
   db:
