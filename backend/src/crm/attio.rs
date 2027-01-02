@@ -3,7 +3,7 @@
 use anyhow::Context;
 use serde_json::{Value, json};
 
-use super::{client, send, split_name};
+use super::{client, send, split_name, try_twice};
 use crate::models::Lead;
 
 const API: &str = "https://api.attio.com/v2";
@@ -14,7 +14,7 @@ const SCOPES: [&str; 3] = ["record_permission:read-write", "object_configuration
 /// Attio answers 400 for a malformed token and 200 with `active: false` for a revoked one, so both are checked. It also
 /// names any missing scopes.
 pub async fn check(token: &str) -> anyhow::Result<()> {
-    let res = client()?.get(format!("{API}/self")).bearer_auth(token).send().await.map_err(reqwest::Error::without_url)?;
+    let res = try_twice(client()?.get(format!("{API}/self")).bearer_auth(token)).await.map_err(reqwest::Error::without_url)?;
     anyhow::ensure!(!res.status().is_client_error(), "it isn't an Attio access token");
     anyhow::ensure!(res.status().is_success(), "{}", res.status());
     let me: Value = res.json().await?;

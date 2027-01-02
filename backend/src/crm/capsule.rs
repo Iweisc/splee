@@ -4,7 +4,7 @@
 use anyhow::Context;
 use serde_json::{Value, json};
 
-use super::{client, split_name};
+use super::{client, split_name, try_twice};
 use crate::models::Lead;
 
 const API: &str = "https://api.capsulecrm.com/api/v2";
@@ -16,7 +16,7 @@ pub async fn check(token: &str) -> anyhow::Result<()> {
 
 /// Capsule explains a failure in `message`, the first of `errors` when validation failed, or `error` when rate limited.
 async fn call(request: reqwest::RequestBuilder) -> anyhow::Result<Value> {
-    let res = request.send().await.map_err(reqwest::Error::without_url)?;
+    let res = try_twice(request).await.map_err(reqwest::Error::without_url)?;
     let status = res.status();
     let body: Value = res.json().await.unwrap_or_default();
     let message = body["errors"][0]["message"].as_str().or(body["message"].as_str()).or(body["error"].as_str()).unwrap_or(status.as_str());

@@ -6,7 +6,7 @@ use anyhow::Context;
 use reqwest::{Method, Url};
 use serde_json::{Value, json};
 
-use super::{client, plain_markdown, site_root, split_name};
+use super::{client, plain_markdown, site_root, split_name, try_twice};
 use crate::hooks;
 use crate::models::Lead;
 
@@ -46,7 +46,7 @@ impl<'a> Api<'a> {
             request = request.json(&body);
         }
         let host = self.root.host_str().unwrap_or_default();
-        let res = match request.send().await {
+        let res = match try_twice(request).await {
             Err(e) if e.is_connect() => anyhow::bail!("couldn't reach {host}"),
             res => res.map_err(reqwest::Error::without_url)?,
         };

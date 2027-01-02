@@ -5,7 +5,7 @@
 use anyhow::Context;
 use serde_json::{Value, json};
 
-use super::client;
+use super::{client, try_twice};
 use crate::models::Lead;
 
 const API: &str = "https://api.lessannoyingcrm.com/v2/";
@@ -19,7 +19,7 @@ pub async fn check(token: &str) -> anyhow::Result<()> {
 /// is correct."
 async fn call(token: &str, function: &str, parameters: Value) -> anyhow::Result<Value> {
     let request = client()?.post(API).header("Authorization", token).json(&json!({"Function": function, "Parameters": parameters}));
-    let res = request.send().await.map_err(reqwest::Error::without_url)?;
+    let res = try_twice(request).await.map_err(reqwest::Error::without_url)?;
     let status = res.status();
     let body: Value = res.json().await.unwrap_or_default();
     anyhow::ensure!(status.is_success(), "{}", body["ErrorDescription"].as_str().map_or_else(|| status.to_string(), str::to_string));

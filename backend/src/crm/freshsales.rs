@@ -5,7 +5,7 @@ use anyhow::Context;
 use reqwest::{Method, Url};
 use serde_json::{Value, json};
 
-use super::{client, split_name};
+use super::{client, split_name, try_twice};
 use crate::models::Lead;
 
 /// Checks the alias and key reach a Freshsales account, before they're saved.
@@ -41,7 +41,7 @@ async fn call(token: &str, method: Method, path: &str, query: &[(&str, &str)], b
     if let Some(body) = body {
         request = request.json(&body);
     }
-    let res = request.send().await.map_err(reqwest::Error::without_url)?;
+    let res = try_twice(request).await.map_err(reqwest::Error::without_url)?;
     let status = res.status();
     anyhow::ensure!(status != reqwest::StatusCode::UNAUTHORIZED, "the API key was rejected");
     let body: Value = res.json().await.unwrap_or_default();

@@ -6,7 +6,7 @@ use anyhow::Context;
 use reqwest::{Method, Url};
 use serde_json::{Value, json};
 
-use super::plain_markdown;
+use super::{plain_markdown, try_twice};
 use crate::hooks;
 use crate::models::Lead;
 use crate::nocodb::{Ids, truthy};
@@ -75,7 +75,7 @@ impl Api {
         if let Some(body) = body {
             request = request.json(&body);
         }
-        let res = match request.send().await {
+        let res = match try_twice(request).await {
             Err(e) if e.is_connect() => anyhow::bail!("couldn't reach {host}, so check the table link"),
             res => res.map_err(reqwest::Error::without_url)?,
         };

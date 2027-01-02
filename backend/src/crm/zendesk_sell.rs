@@ -5,7 +5,7 @@ use anyhow::Context;
 use reqwest::Url;
 use serde_json::{Value, json};
 
-use super::{client, split_name};
+use super::{client, split_name, try_twice};
 use crate::models::Lead;
 
 const API: &str = "https://api.getbase.com/v2";
@@ -20,7 +20,7 @@ pub async fn check(token: &str) -> anyhow::Result<()> {
 
 /// Sell explains a failure in the first of `errors`, with the field it's about when validation failed.
 async fn call(request: reqwest::RequestBuilder) -> anyhow::Result<Value> {
-    let res = request.header("user-agent", USER_AGENT).send().await.map_err(reqwest::Error::without_url)?;
+    let res = try_twice(request.header("user-agent", USER_AGENT)).await.map_err(reqwest::Error::without_url)?;
     let status = res.status();
     let body: Value = res.json().await.unwrap_or_default();
     let error = &body["errors"][0]["error"];

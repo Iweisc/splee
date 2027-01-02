@@ -4,7 +4,7 @@
 use anyhow::Context;
 use serde_json::{Value, json};
 
-use super::{client, note_html, split_name};
+use super::{client, note_html, split_name, try_twice};
 use crate::models::Lead;
 
 const API: &str = "https://api.brevo.com/v3";
@@ -17,7 +17,7 @@ pub async fn check(token: &str) -> anyhow::Result<()> {
 
 /// Brevo explains a failure in `message`, like "Key not found". A missing contact is None, not an error.
 async fn call(request: reqwest::RequestBuilder) -> anyhow::Result<Option<Value>> {
-    let res = request.send().await.map_err(reqwest::Error::without_url)?;
+    let res = try_twice(request).await.map_err(reqwest::Error::without_url)?;
     let status = res.status();
     if status == reqwest::StatusCode::NOT_FOUND {
         return Ok(None);
