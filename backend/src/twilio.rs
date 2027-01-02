@@ -18,7 +18,7 @@ use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
 
 use crate::agent::{self, kind};
-use crate::mail::SendHours;
+use crate::mail::{ANSWERED, BACK, SendHours};
 use crate::models::{Lead, TextMessage, Ts};
 use crate::phone;
 use crate::state::AppState;
@@ -365,7 +365,7 @@ pub async fn due_steps(db: &PgPool, leads: Option<&[Uuid]>) -> sqlx::Result<Vec<
              and jsonb_typeof(ps.text_steps) = 'array' and jsonb_array_length(ps.text_steps) > coalesce(last.step, 0)
              and coalesce(s.status, 'working') <> 'paused'
              and (last.status is null or last.status in ('sent', 'delivered'))
-             and not exists (select 1 from email_messages i where i.lead_id = l.id and i.direction = 'inbound')
+             and not {ANSWERED} and {BACK}
              and not exists (select 1 from suppressions x where x.org_id = p.org_id and x.kind = 'phone' and x.value = l.phone)
              and not {COMPANY_REPLIED}
          ), timed as (
@@ -494,8 +494,7 @@ async fn send_due(state: &AppState) -> anyhow::Result<()> {
                           or {listed}
                        then 'On the do-not-contact list'
                      when l.status in ('unsubscribed', 'do_not_contact') then 'Lead ' || replace(l.status, '_', ' ')
-                     when t.kind = 'sequence' and (l.status not in ('new', 'queued', 'contacted') or exists (
-                       select 1 from email_messages i where i.lead_id = l.id and i.direction = 'inbound')) then 'They replied'
+                     when t.kind = 'sequence' and (l.status not in ('new', 'queued', 'contacted') or {ANSWERED}) then 'They replied'
                 end as blocked,
                 (select max(i.created_at) from email_messages i where i.lead_id = l.id and i.direction = 'inbound' and i.channel = 'whatsapp') as whatsapp_in
          from text_messages t
@@ -567,7 +566,7 @@ async fn send_due(state: &AppState) -> anyhow::Result<()> {
                                and ((x.kind = 'phone' and x.value = t.to_number) or x.value = l.email or x.value = split_part(l.email::text, '@', 2)))
                and not {listed}
                and (t.kind <> 'sequence' or (l.status in ('new', 'queued', 'contacted')
-                    and not exists (select 1 from email_messages i where i.lead_id = l.id and i.direction = 'inbound')))"
+                    and not {ANSWERED}))"
         ))
         .bind(t.id)
         .execute(db)

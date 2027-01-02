@@ -253,6 +253,14 @@ pub async fn end_sequence(conn: &mut sqlx::PgConnection, lead_id: Uuid, why: &st
 /// The follow-ups lead `l` gets: its campaign `s`'s own, else the project's settings `ps`. Used where both are joined.
 pub const FOLLOW_UPS: &str = "coalesce(s.follow_ups, ps.follow_ups)";
 
+/// Lead `l` wrote back, which ends its sequence. An out-of-office reply only puts it off until `away_until`, so whatever schedules a
+/// step checks that too, with BACK. Without that date, on replies from before the column existed, it ends the sequence as it did
+/// then, or updating Splee would write to everyone who was away months ago.
+pub const ANSWERED: &str = "exists (select 1 from email_messages i where i.lead_id = l.id and i.direction = 'inbound'
+    and (i.classification is distinct from 'ooo' or l.away_until is null))";
+/// Lead `l` isn't away.
+pub const BACK: &str = "coalesce(l.away_until <= now(), true)";
+
 /// Lead `l` works where another of the project's leads replied, booked or said no, and the project stops a company's sequence
 /// on a reply (stop_company_on_reply). The places that write sequence steps check it, so none are written for them.
 pub const COMPANY_REPLIED: &str = "exists (select 1 from project_settings cs join leads o on o.project_id = cs.project_id

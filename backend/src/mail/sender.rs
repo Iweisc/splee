@@ -995,13 +995,15 @@ pub(crate) async fn schedule_follow_ups(state: &AppState) -> anyhow::Result<()> 
            and last.at + make_interval(days => greatest(1, coalesce(own.delay_days, ({FOLLOW_UPS} -> last.step ->> 'delay_days')::int, 3)))
                <= now() + interval '12 hours'
            and not exists (select 1 from email_messages f where f.lead_id = l.id and f.kind = 'follow_up' and f.step = last.step + 1)
-           and not exists (select 1 from email_messages i where i.lead_id = l.id and i.direction = 'inbound')
+           and not {ANSWERED} and {BACK}
            and not {COMPANY_REPLIED}
            and not exists (select 1 from agent_runs r where r.kind = 'write_emails' and r.project_id = l.project_id
                            and (r.status in ('queued', 'running') or r.created_at > now() - interval '6 hours')
                            and r.input -> 'lead_ids' ? l.id::text)
          limit 200",
         LAST_STEP = crate::calls::LAST_STEP,
+        ANSWERED = super::ANSWERED,
+        BACK = super::BACK,
         COMPANY_REPLIED = super::COMPANY_REPLIED,
         FOLLOW_UPS = super::FOLLOW_UPS,
     ))
