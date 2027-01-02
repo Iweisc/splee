@@ -213,35 +213,40 @@ pub fn splee_fields(text: &str) -> String {
     out
 }
 
-/// An email body the tool keeps as HTML, as plain text with its line breaks. Text without tags comes back as it was.
+/// An email body the tool keeps as HTML, as plain text with its line breaks and the addresses of its links. Text without tags comes
+/// back as it was.
 pub fn plain_text(html: &str) -> String {
     const BREAKS: [&str; 6] = ["br", "p", "div", "li", "tr", "h1"];
     let mut text = String::with_capacity(html.len());
     let mut tag: Option<String> = None;
+    // The link being read: its address, and where its text starts.
+    let mut link: Option<(String, usize)> = None;
     for c in html.chars() {
         match (&mut tag, c) {
             (None, '<') => tag = Some(String::new()),
-            (Some(name), '>') => {
-                let closing = name.starts_with('/');
-                let name = name.trim_start_matches('/').split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or_default().to_ascii_lowercase();
+            (Some(raw), '>') => {
+                let closing = raw.starts_with('/');
+                let name = raw.trim_start_matches('/').split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or_default().to_ascii_lowercase();
                 // A closing tag ends a line, so "<div>a</div><div>b</div>" is two lines, and a paragraph leaves a blank line.
                 if name == "br" || (closing && BREAKS.contains(&name.as_str())) {
                     text.push_str(if closing && name == "p" { "\n\n" } else { "\n" });
                 }
+                if name == "a" && !closing {
+                    link = href(raw).map(|address| (address, text.len()));
+                } else if name == "a"
+                    && let Some((address, start)) = link.take()
+                    && !text[start..].contains(address.trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/'))
+                {
+                    // An image or nothing inside the link leaves only its address.
+                    text.push_str(&if text[start..].trim().is_empty() { address } else { format!(" ({address})") });
+                }
                 tag = None;
             }
-            (Some(name), c) => name.push(c),
+            (Some(raw), c) => raw.push(c),
             (None, c) => text.push(c),
         }
     }
-    let text = text
-        .replace("&nbsp;", " ")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&rsquo;", "\u{2019}")
-        .replace("&amp;", "&");
+    let text = decode_entities(&text);
     let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
     let mut out = String::new();
     let mut blanks = 0;
@@ -256,6 +261,46 @@ pub fn plain_text(html: &str) -> String {
         blanks = 0;
         out.push_str(line.trim_start());
     }
+    out
+}
+
+/// Where an <a> tag leads, when that's a page or one of the tool's variables. A mailto: is left out, since its address is nearly
+/// always the text too.
+fn href(tag: &str) -> Option<String> {
+    let at = tag.to_ascii_lowercase().find("href=")? + "href=".len();
+    let value = &tag[at..];
+    let address = match value.chars().next()? {
+        quote @ ('"' | '\'') => value[1..].split(quote).next()?,
+        _ => value.split_whitespace().next()?,
+    };
+    let address = address.trim();
+    let leads_somewhere = ["http://", "https://", "{{"].iter().any(|start| address.starts_with(start));
+    // Splee adds its own unsubscribe link, and the tool's would stop working.
+    (leads_somewhere && !address.to_ascii_lowercase().contains("unsubscribe")).then(|| address.to_string())
+}
+
+/// Turns &eacute;, &#8217; and &amp; into their characters. Anything else with an & stays as it was.
+fn decode_entities(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('&') {
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let end = rest[1..].find(|c: char| !c.is_ascii_alphanumeric() && c != '#').map(|end| end + 1).filter(|&end| end > 1 && rest[end..].starts_with(';'));
+        let Some(end) = end else {
+            out.push('&');
+            rest = &rest[1..];
+            continue;
+        };
+        let entity = &rest[..=end];
+        if entity == "&nbsp;" || entity == "&#160;" {
+            out.push(' ');
+        } else {
+            mail_parser::decoders::html::add_html_token(&mut out, entity.as_bytes(), false);
+        }
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
     out
 }
 
