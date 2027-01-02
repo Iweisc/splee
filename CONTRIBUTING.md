@@ -4,7 +4,13 @@ Thanks for helping. Bug reports, fixes, features and docs are all welcome. Befor
 
 ## Set up
 
-Run Splee from source as described under [Development](README.md#development).
+To run Splee from source you need Docker for Postgres, [Rust](https://rustup.rs) 1.93 or newer, Node.js 20 or newer with [pnpm](https://pnpm.io), and the [Claude Code CLI](https://docs.claude.com/en/docs/claude-code), signed in. From the repo root, run each of these in its own terminal and open http://localhost:3333:
+
+```sh
+docker compose up -d                                  # Postgres on 127.0.0.1:55432 (dev password, loopback only)
+(cd backend && cp -n .env.example .env && cargo run)  # API on 127.0.0.1:8787, runs migrations on start
+(cd frontend && pnpm install && pnpm dev)             # app on http://localhost:3333
+```
 
 Splee sends real email. Before you connect a real mailbox, use test addresses or a sink like [Mailpit](https://mailpit.axllent.org). Don't point a development backend at a database with live campaigns. Every backend process runs the sender, the IMAP poller and the agent queue. `SENDING_ENABLED=false` stops only the sender.
 
@@ -25,7 +31,27 @@ Run what CI runs:
 
 These tests create and drop throwaway databases on that server. Without `DATABASE_URL` set they'd use the one in `backend/.env`, so never run them against a server with real data.
 
+CI doesn't run the extension's tests, which read saved pages with each page reader. Run them when you change `extension/`:
+
+```sh
+(cd extension && npm install && npm test)
+```
+
 Then try the change in the running app. For a UI change, add a screenshot or short clip to the pull request.
+
+## How it works
+
+```
+frontend/  Next.js 16, React 19, Tailwind 4. Proxies /api/* to the backend, so the session cookie is same-origin.
+backend/   Rust: Axum 0.8, sqlx, Postgres. Runs the API and the background workers in one process.
+SPEC.md    Endpoints, data contract, agent pipeline and workers.
+```
+
+The agent uses the local `claude` CLI through [`claude-agent-sdk-rs`](https://github.com/tyrchen/claude-agent-sdk-rs). Each call runs in a temp directory without your Claude settings. With a GPT model it uses `codex app-server` instead, which gets no file access and can't run commands. Codex does read your `~/.codex` settings, so from source set `CODEX_HOME` in `backend/.env` to an empty folder and sign in there with `CODEX_HOME=<folder> codex login`. Research calls can only use web search and fetch, plus the X tools when `BIRD_BIN` is set. Finding companies can also search the company database once it holds rows. Finding companies and people can also list a company's open roles from its job board. Social runs search and read X, Reddit, Bluesky, Mastodon, Threads, YouTube, Stack Exchange, Discourse forums, Lemmy, Nostr, Tumblr, Hashnode and LinkedIn as the project's own connected accounts instead. Writing and classification calls get no tools.
+
+Every backend process runs the workers: the agent queue, the sender every 30 seconds, the IMAP poller, the text sender and the warmup sender every 60 seconds, the social poster and autopilot every 10 minutes, the hourly campaign optimizer and the notification digests. Run one backend per database. `SENDING_ENABLED=false` only stops the senders, warmup included, so a second backend would still poll mailboxes and process replies.
+
+`backend/vendor/claude-agent-sdk-rs` is the crates.io 0.6.4 release with two patches. `MessageParser::parse_known` in `src/internal/message_parser.rs` lets every reader skip message types the crate doesn't know yet, because newer CLIs emit `tool_progress` and `rate_limit_event`. `src/internal/transport/subprocess.rs` spawns the CLI with `kill_on_drop`, so a timed-out call can't leave it running. Drop the `[patch.crates-io]` entry once upstream handles both.
 
 ## Conventions
 
