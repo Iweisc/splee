@@ -565,7 +565,7 @@ mod tests {
             sqlx::query("update agent_runs set created_at = now() - make_interval(mins => $2) where id = $1").bind(id).bind(minutes as i32).execute(&s.state.db).await.unwrap();
         }
         let Json(listed) = runs(State(s.state.clone()), owner(), Path(project.id)).await.unwrap();
-        assert_eq!((ids.len(), listed.into_iter().map(|r| r.id).collect::<Vec<_>>()), (6, ids), "newest first");
+        assert_eq!((ids.len(), listed.into_iter().map(|r| r.id).collect::<Vec<_>>()), (7, ids), "newest first");
         assert!(matches!(runs(State(s.state.clone()), owner(), Path(theirs.id)).await, Err(AppError::NotFound)));
     }
 
