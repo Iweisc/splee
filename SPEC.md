@@ -235,7 +235,7 @@ All paths below are under `/api`.
 | POST | /projects | `{domain?, description?}` | `Project` + enqueues `explore` with `{mode:"app"}` |
 | POST | /projects/claim | `{project_id, token}` | `Project`. Signed-in version of signup `claim`. |
 | GET/PATCH/DELETE | /projects/:id | `{name?, company?}` | `ProjectDetail` |
-| POST | /projects/:id/research | `{note?}` | re-enqueue `explore` from step 1 `{run_id}` |
+| POST | /projects/:id/research | `{note?, resume?}` | re-enqueue `explore` from step 1 `{run_id}`, or with `resume` from the step the last run failed or was cancelled at, 409 when it did neither |
 | GET | /projects/:id/stats?days=30 | | `ProjectStats` |
 | GET | /projects/:id/stats/steps | | `StepStats[]` `{step, sent, replied}` per sequence step that sent mail (0 is the first email, n is follow-up n). A lead's first non-bounce reply counts for the last first email or follow-up sent before it. Shown on the Follow-ups page. |
 | GET | /projects/:id/stats/weekdays | | `WeekdayStats[]` `{weekday, sent, replied}` per day of the week (1 Monday to 7 Sunday, in the project's time zone) that sent a first email or follow-up, with replies counted the same way as steps. Shown on the Schedule page. |

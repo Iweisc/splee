@@ -199,6 +199,9 @@ async fn remove(State(state): State<AppState>, auth: Auth, Path(id): Path<Uuid>)
 #[derive(Deserialize, Default)]
 struct ResearchBody {
     note: Option<String>,
+    /// Goes on from the step the last run stopped at, keeping what it found, instead of starting over.
+    #[serde(default)]
+    resume: bool,
 }
 
 async fn research(
@@ -208,12 +211,28 @@ async fn research(
     body: Option<Json<ResearchBody>>,
 ) -> AppResult<Json<Value>> {
     auth.project(&state.db, id).await?;
-    let mut input = json!({ "mode": "app", "from_step": 1 });
-    if let Some(note) = body.unwrap_or_default().0.note.filter(|n| !n.trim().is_empty()) {
+    let body = body.unwrap_or_default().0;
+    let from_step = if body.resume {
+        let last: Option<(String, i32)> =
+            sqlx::query_as("select status, step from agent_runs where project_id = $1 and kind = 'explore' order by created_at desc limit 1")
+                .bind(id)
+                .fetch_optional(&state.db)
+                .await?;
+        match last {
+            Some((status, step)) if matches!(status.as_str(), "failed" | "cancelled") => step.max(1),
+            _ => return Err(AppError::Conflict("The last research didn't stop early, so there's nothing to continue.".into())),
+        }
+    } else {
+        1
+    };
+    let mut input = json!({ "mode": "app", "from_step": from_step });
+    if let Some(note) = body.note.filter(|n| !n.trim().is_empty()) {
         input["note"] = json!(note);
     }
     sqlx::query("update projects set status = 'researching' where id = $1").bind(id).execute(&state.db).await?;
     let run_id = agent::enqueue(&state.db, kind::EXPLORE, Some(id), Some(auth.org_id), input).await?;
+    // So a run waiting for its turn already shows the earlier steps as done.
+    sqlx::query("update agent_runs set step = $2 where id = $1 and status = 'queued'").bind(run_id).bind(from_step).execute(&state.db).await?;
     Ok(Json(json!({ "run_id": run_id })))
 }
 
@@ -492,6 +511,14 @@ mod tests {
         }
         let status: String = sqlx::query_scalar("select status from projects where id = $1").bind(project.id).fetch_one(&s.state.db).await.unwrap();
         assert_eq!(status, "researching");
+
+        // One still going has nothing to continue. One that stopped goes on from its step.
+        let resume = || research_with(Some(json!({ "resume": true })));
+        assert!(refused(resume().await).contains("nothing to continue"));
+        sqlx::query("update agent_runs set status = 'failed', step = 5 where project_id = $1").bind(project.id).execute(&s.state.db).await.unwrap();
+        let id: Uuid = serde_json::from_value(resume().await.unwrap()["run_id"].clone()).unwrap();
+        let (step, input): (i32, Value) = sqlx::query_as("select step, input from agent_runs where id = $1").bind(id).fetch_one(&s.state.db).await.unwrap();
+        assert_eq!((step, input), (5, json!({ "mode": "app", "from_step": 5 })));
         assert!(matches!(research(State(s.state.clone()), owner(), Path(theirs.id), None).await, Err(AppError::NotFound)));
 
         let rewrite = || rewrite_emails(State(s.state.clone()), owner(), Path(project.id));
