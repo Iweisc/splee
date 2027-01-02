@@ -18,4 +18,6 @@ updates:
     directory: /
     schedule: { interval: monthly }
     groups: { actions: { patterns: ["*"] } }
+    # Its version is the Rust version, which ci.yml pins on purpose.
+    ignore: [{ dependency-name: "dtolnay/rust-toolchain" }]
     commit-message: { prefix: "ci" }
