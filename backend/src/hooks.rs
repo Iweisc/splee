@@ -651,6 +651,9 @@ fn query(url: &str, key: &str) -> Option<String> {
 /// Mattermost and Pumble want markdown. Anything else gets Slack's `{text}`,
 /// which Google Chat, Rocket.Chat and Zulip's Slack compatible webhook also read, links included.
 pub fn chat_payload(url: &str, a: &ChatAlert) -> Value {
+    // Both can hold what a stranger wrote.
+    let (summary, quote) = (no_pings(a.summary), a.quote.map(no_pings));
+    let a = &ChatAlert { summary: &summary, quote: quote.as_deref(), ..*a };
     let host = host(url);
     let on = |domain: &str| host == domain || host.ends_with(&format!(".{domain}"));
     let quote = a.quote.map(|q| format!("\n> {}", q.replace('\n', "\n> "))).unwrap_or_default();
@@ -703,7 +706,10 @@ pub fn chat_payload(url: &str, a: &ChatAlert) -> Value {
             if host == WECOM { json!({"msgtype": "markdown", "markdown": {"content": content}}) } else { json!({"markdown": content}) }
         }
     } else if on("discord.com") || on("discordapp.com") {
-        json!({"content": format!("**{}:** {}{quote}\n[{}]({})", a.label, a.summary, a.link_text, a.link)})
+        // Discord refuses a message over 2000 characters. The reply is cut, not the link.
+        let (head, tail) = (format!("**{}:** {}", a.label, a.summary), format!("\n[{}]({})", a.link_text, a.link));
+        let content = format!("{head}{}{tail}", cut_bytes(&quote, 2000usize.saturating_sub(head.len() + tail.len())));
+        json!({"content": content, "allowed_mentions": {"parse": []}})
     } else if gotify(url) {
         // Markdown, so the link can be followed in the web app too. Tapping the phone notification opens it. Without a
         // priority it gets the app's, 0 by default, which the phone app doesn't notify about. Markdown joins a reply's lines
@@ -742,9 +748,33 @@ pub fn chat_payload(url: &str, a: &ChatAlert) -> Value {
         let reply = a.quote.map(|q| format!("\n\n{q}")).unwrap_or_default();
         let text = format!("{}{}{tail}", a.summary, cut_bytes(&reply, 10_000usize.saturating_sub(a.summary.len() + tail.len())));
         json!({"text": text, "card": {"title": a.label}})
+    } else if on("slack.com") {
+        // Unescaped, a reply with <!channel> in it would ping everyone.
+        let quote = a.quote.map(|q| format!("\n> {}", crate::slack::escape(q).replace('\n', "\n> "))).unwrap_or_default();
+        json!({"text": format!("*{}:* {}{quote}\n<{}|{}>", a.label, crate::slack::escape(a.summary), a.link, a.link_text)})
     } else {
         json!({"text": format!("*{}:* {}{quote}\n<{}|{}>", a.label, a.summary, a.link, a.link_text)})
     }
+}
+
+/// `text` with an invisible character inside anything that pings a whole chat, like @everyone in Discord, @channel in Mattermost and
+/// <users/all> in Google Chat. It still reads the same.
+fn no_pings(text: &str) -> String {
+    const GROUPS: [&str; 5] = ["all", "channel", "everyone", "here", "participants"];
+    let mut out = String::with_capacity(text.len());
+    let mut before = ' ';
+    for (i, c) in text.char_indices() {
+        out.push(c);
+        // Not the @ of an address, like ana@here.com.
+        if c == '@' && !before.is_alphanumeric() {
+            let word: String = text[i + 1..].chars().take_while(|c| c.is_alphanumeric()).collect();
+            if GROUPS.contains(&word.to_lowercase().as_str()) {
+                out.push('\u{200b}');
+            }
+        }
+        before = c;
+    }
+    out.replace("<users/", "<\u{200b}users/")
 }
 
 /// `text` cut to at most `max` bytes, at a character boundary, ending in an ellipsis when it was cut.
@@ -1049,6 +1079,21 @@ mod tests {
         let content = content["markdown"].as_str().unwrap();
         assert!(content.len() <= 7439 && content.len() > 7400 && content.ends_with("…\n\n[Open the inbox](https://app/x)"));
         assert!(chat_payload("https://notdiscord.com/x", &a)["text"].is_string());
+        // What a stranger writes can't ping the whole chat, and an address keeps its @.
+        let loud = ChatAlert { summary: "Sam <!here> replied", quote: Some("Hey @everyone, <!channel> & <users/all>\nsam@here.com @Channel"), ..a };
+        let sent = |url: &str| chat_payload(url, &loud);
+        let discord = sent("https://discord.com/api/webhooks/1/abc");
+        assert_eq!(discord["allowed_mentions"], json!({ "parse": [] }));
+        let text = sent("https://hooks.slack.com/services/T/B/x")["text"].as_str().unwrap().to_string();
+        assert!(text.contains("Sam &lt;!here&gt; replied") && text.contains("&lt;!channel&gt; &amp;") && !text.contains("<!"), "{text}");
+        for url in ["https://chat.acme.dev/hooks/xjc7qbxb8jfgtmhtk1s5rwyeky", "https://chat.googleapis.com/v1/spaces/x/messages?key=k&token=t"] {
+            let text = sent(url)["text"].as_str().unwrap().to_string();
+            assert!(!text.contains("@everyone") && !text.contains("@Channel") && !text.contains("<users/all>") && text.contains("sam@here.com"), "{text}");
+        }
+        // Discord takes at most 2000 characters, and the link stays.
+        let long = "word ".repeat(1000);
+        let content = chat_payload("https://discord.com/api/webhooks/1/abc", &ChatAlert { quote: Some(&long), ..a })["content"].as_str().unwrap().to_string();
+        assert!(content.chars().count() <= 2000 && content.ends_with("(https://app/x)"), "{}", content.len());
         let cliq = "https://cliq.zoho.eu/api/v2/channelsbyname/sales/message?zapikey=abc";
         let text = "Sarah replied to Acme\n\nSounds good\nTuesday?\n\n[Open the inbox](https://app/x)";
         assert_eq!(chat_payload(cliq, &a), json!({"text": text, "card": {"title": "Hot lead"}}));
