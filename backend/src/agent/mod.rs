@@ -223,6 +223,10 @@ impl Ctx {
 pub fn spawn_workers(state: AppState) {
     let s = state.clone();
     tokio::spawn(async move { crate::mail::every(Duration::from_secs(3600), || expire_visitor_data(&s.db), "visitor data cleanup").await });
+    let s = state.clone();
+    tokio::spawn(async move {
+        crate::mail::every(Duration::from_secs(600), || async { replies::retry_unsorted(&s.db).await.map(|_| ()).map_err(Into::into) }, "unsorted replies").await
+    });
 
     tokio::spawn(async move {
         // A previous process died mid-run. Its Claude subprocesses are gone, so start those runs over.

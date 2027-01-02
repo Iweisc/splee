@@ -4,6 +4,7 @@ use anyhow::Context;
 use chrono::{NaiveDate, Utc};
 use serde::Deserialize;
 use serde_json::json;
+use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::explore::load_project;
@@ -122,6 +123,41 @@ pub async fn classify_run(ctx: &Ctx) -> anyhow::Result<Outcome> {
         message: format!("Classified as {}", verdict.classification),
         output: json!({"classification": verdict.classification, "reason": verdict.reason}),
     })
+}
+
+/// Long enough for a plan's usage limit to matter, and a try that hits the limit costs nothing.
+const RETRY_MINUTES: i32 = 30;
+/// A weekly limit is the longest one to wait out.
+const RETRY_DAYS: i32 = 7;
+
+/// Sorts replies again whose run failed, which every one does while the Claude or ChatGPT plan is out of usage. Unsorted, a hot
+/// reply alerts nobody and an unsubscribe never reaches the suppression list. Leaves alone what someone dealt with meanwhile or
+/// cancelled.
+pub async fn retry_unsorted(db: &PgPool) -> sqlx::Result<u64> {
+    let queued = sqlx::query(
+        "insert into agent_runs (kind, project_id, org_id, input)
+         select $1, e.project_id, p.org_id, jsonb_build_object('message_id', e.id)
+         from email_messages e join projects p on p.id = e.project_id join leads l on l.id = e.lead_id
+         where e.direction = 'inbound' and e.classification is null and e.handled_at is null
+           and e.created_at > now() - make_interval(days => $3)
+           and l.status not in ('not_interested', 'meeting_booked', 'unsubscribed', 'bounced', 'do_not_contact')
+           and not exists (select 1 from email_messages o where o.lead_id = e.lead_id and o.kind = 'manual_reply' and o.status <> 'cancelled'
+                           and o.created_at > e.created_at)
+           and (select r.status = 'failed' and r.finished_at < now() - make_interval(mins => $2) from agent_runs r
+                where r.project_id = e.project_id and r.kind = $1 and r.input->>'message_id' = e.id::text
+                order by r.created_at desc limit 1)
+         order by e.created_at",
+    )
+    .bind(kind::CLASSIFY_REPLY)
+    .bind(RETRY_MINUTES)
+    .bind(RETRY_DAYS)
+    .execute(db)
+    .await?
+    .rows_affected();
+    if queued > 0 {
+        tracing::info!(queued, "sorting replies again whose run failed");
+    }
+    Ok(queued)
 }
 
 async fn apply_verdict(ctx: &Ctx, t: &Thread, verdict: &Verdict) -> anyhow::Result<()> {
@@ -371,7 +407,7 @@ mod tests {
     use sqlx::PgPool;
     use uuid::Uuid;
 
-    use super::{Ctx, classify_run, draft_run};
+    use super::{Ctx, classify_run, draft_run, retry_unsorted};
     use crate::ab_test::tests::{add_leads, seed};
     use crate::agent::fake;
     use crate::models::AgentRun;
@@ -471,6 +507,61 @@ mod tests {
         for phrase in ["bitte abmelden", "darme de baja", "désinscrivez-moi", "ich bin abwesend", "fuera de la oficina", "kein Interesse", "no nos interesa"] {
             assert!(prompt.contains(phrase), "{phrase} missing from {prompt}");
         }
+        let status: String = sqlx::query_scalar("select status from leads where id = $1").bind(lead.id).fetch_one(&db).await.unwrap();
+        assert_eq!(status, "unsubscribed");
+    }
+
+    #[sqlx::test]
+    #[ignore = "needs Postgres"]
+    async fn a_reply_that_could_not_be_sorted_is_tried_again_until_someone_deals_with_it(db: PgPool) {
+        let c = seed(&db, 0).await;
+        let lead = add_leads(&db, &c, 1).await.remove(0);
+        let message = reply(&db, c.project, lead.id, "Please take me off your list.").await;
+        let settle = async |status: &str, minutes_ago: i32| {
+            sqlx::query("update agent_runs set status = $1, finished_at = now() - make_interval(mins => $2) where status in ('queued', 'failed')")
+                .bind(status)
+                .bind(minutes_ago)
+                .execute(&db)
+                .await
+                .unwrap();
+        };
+        let retried = async || retry_unsorted(&db).await.unwrap();
+
+        // Its first run is still queued, then fails, and gets a rest before the next try.
+        run(&db, c.project, "classify_reply", message, json!({})).await;
+        assert_eq!(retried().await, 0);
+        settle("failed", 5).await;
+        assert_eq!(retried().await, 0);
+        settle("failed", 31).await;
+        assert_eq!(retried().await, 1);
+        // One try at a time.
+        assert_eq!(retried().await, 0);
+        settle("failed", 31).await;
+
+        // Answered by hand or marked done, it's dealt with.
+        let by_hand: Uuid = sqlx::query_scalar(
+            "insert into email_messages (project_id, lead_id, direction, kind, status, subject, body) values ($1, $2, 'outbound', 'manual_reply', 'sent', 'Re', 'Done')
+             returning id",
+        )
+        .bind(c.project)
+        .bind(lead.id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(retried().await, 0);
+        sqlx::query("update email_messages set status = 'cancelled' where id = $1").bind(by_hand).execute(&db).await.unwrap();
+        sqlx::query("update email_messages set handled_at = now() where id = $1").bind(message).execute(&db).await.unwrap();
+        assert_eq!(retried().await, 0);
+        sqlx::query("update email_messages set handled_at = null where id = $1").bind(message).execute(&db).await.unwrap();
+
+        // The model is back, and the retry does what the first run would have.
+        assert_eq!(retried().await, 1);
+        let run = sqlx::query_as::<_, AgentRun>("select * from agent_runs where status = 'queued'").fetch_one(&db).await.unwrap();
+        fake::answer_with(run.id, |_| json!({ "classification": "unsubscribe", "reason": "They asked to be removed.", "return_date": "" }));
+        let ctx = Ctx { state: crate::autopilot::tests::state(db.clone()), run, step: AtomicI32::new(0) };
+        classify_run(&ctx).await.unwrap();
+        settle("failed", 31).await;
+        assert_eq!(retried().await, 0);
         let status: String = sqlx::query_scalar("select status from leads where id = $1").bind(lead.id).fetch_one(&db).await.unwrap();
         assert_eq!(status, "unsubscribed");
     }
