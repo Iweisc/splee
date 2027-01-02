@@ -215,6 +215,8 @@ fn client() -> reqwest::Result<reqwest::Client> {
     reqwest::Client::builder().timeout(Duration::from_secs(20)).build()
 }
 
+const RETRY_AFTER: Duration = if cfg!(test) { Duration::from_millis(10) } else { Duration::from_secs(10) };
+
 /// A 401. A CRM that signs in gets a new access token and tries once more (see signin).
 #[derive(Debug, thiserror::Error)]
 #[error("the API key or token is wrong or was revoked")]
@@ -223,8 +225,21 @@ struct Unauthorized;
 /// Sends the request and turns a failure into a plain message: a 401 is Unauthorized, and anything else gives the CRM's own
 /// message, or the status. Salesforce puts it in a list and Dynamics and Zoho one level down. reqwest's own errors quote the
 /// URL, which can hold the lead's email and reads like noise on the integrations page.
+///
+/// A CRM that couldn't be reached or is too busy gets it once more, so a short outage doesn't lose a hot lead. Only those: after a
+/// timeout or a 502 the CRM may have saved it, and a second try would add the note twice.
 async fn send(request: reqwest::RequestBuilder) -> anyhow::Result<reqwest::Response> {
-    let res = request.send().await.map_err(reqwest::Error::without_url)?;
+    let again = request.try_clone();
+    let mut sent = request.send().await;
+    let refused = match &sent {
+        Ok(res) => matches!(res.status(), reqwest::StatusCode::TOO_MANY_REQUESTS | reqwest::StatusCode::SERVICE_UNAVAILABLE),
+        Err(e) => e.is_connect(),
+    };
+    if let (true, Some(again)) = (refused, again) {
+        tokio::time::sleep(RETRY_AFTER).await;
+        sent = again.send().await;
+    }
+    let res = sent.map_err(reqwest::Error::without_url)?;
     let status = res.status();
     if status.is_success() {
         return Ok(res);
@@ -283,7 +298,7 @@ fn plain_markdown(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{note_html, plain_markdown, site_root, split_name};
+    use super::{client, note_html, plain_markdown, send, site_root, split_name};
 
     #[test]
     fn names_split_at_the_first_space() {
@@ -309,5 +324,33 @@ mod tests {
         assert_eq!(root(" erp.acme.com "), "https://erp.acme.com/");
         assert_eq!(root("http://10.0.0.5:8069/web#action=1"), "http://10.0.0.5:8069/");
         assert_eq!(root("not a url"), "");
+    }
+
+    #[tokio::test]
+    async fn a_busy_crm_gets_the_lead_once_more_and_a_failing_one_does_not() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        use axum::http::StatusCode;
+
+        // Answers each path's status to the first request and 200 after that, counting them.
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counted = hits.clone();
+        let app = axum::Router::new().route(
+            "/{status}",
+            axum::routing::post(move |axum::extract::Path(status): axum::extract::Path<u16>| {
+                let first = counted.fetch_add(1, Ordering::SeqCst) == 0;
+                async move { if first { StatusCode::from_u16(status).unwrap() } else { StatusCode::OK } }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        for (status, ok, tries) in [(200, true, 1), (429, true, 2), (503, true, 2), (502, false, 1), (400, false, 1), (401, false, 1)] {
+            hits.store(0, Ordering::SeqCst);
+            let sent = send(client().unwrap().post(format!("{base}/{status}")).json(&serde_json::json!({ "email": "ana@acme.test" }))).await;
+            assert_eq!((sent.is_ok(), hits.load(Ordering::SeqCst)), (ok, tries), "{status}");
+        }
     }
 }
