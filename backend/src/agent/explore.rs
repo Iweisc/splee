@@ -222,7 +222,9 @@ const NOT_COMPETITORS: [&str; 24] = [
 ];
 
 pub fn is_directory(domain: &str) -> bool {
-    NOT_COMPETITORS.iter().any(|d| domain.contains(d))
+    // From a dot on, since thebay.com holds "ebay." and betsy.com "etsy.".
+    let domain = format!(".{domain}");
+    NOT_COMPETITORS.iter().any(|d| domain.contains(&format!(".{d}")))
 }
 
 #[derive(Deserialize)]
@@ -513,6 +515,16 @@ mod tests {
 
     use super::*;
     use crate::models::AgentRun;
+
+    #[test]
+    fn a_company_whose_name_ends_like_a_marketplace_is_kept() {
+        for domain in ["thebay.com", "bluebay.com", "betsy.com", "themedium.com"] {
+            assert!(!is_directory(domain), "{domain}");
+        }
+        for domain in ["ebay.de", "amazon.co.uk", "uk.linkedin.com", "g2.com", "medium.com"] {
+            assert!(is_directory(domain), "{domain}");
+        }
+    }
 
     // Ignored by default: sqlx::test creates throwaway databases on the DATABASE_URL server, which may come from .env. See CONTRIBUTING.md.
     #[sqlx::test]
