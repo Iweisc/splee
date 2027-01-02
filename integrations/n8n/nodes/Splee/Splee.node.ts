@@ -3,7 +3,7 @@ import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import { STATUSES, filled, getProjects, spleeRequest } from './GenericFunctions';
 
-const LEAD_FIELDS = ['full_name', 'first_name', 'last_name', 'title', 'company_name', 'company_domain', 'linkedin_url', 'city', 'phone'];
+const LEAD_FIELDS = ['full_name', 'first_name', 'last_name', 'title', 'company_name', 'company_domain', 'linkedin_url', 'city', 'country_code', 'phone'];
 
 const on = (operation: string[]) => ({ show: { resource: ['lead'], operation } });
 
@@ -98,6 +98,7 @@ export class Splee implements INodeType {
 					{ displayName: 'City', name: 'city', type: 'string', default: '' },
 					{ displayName: 'Company', name: 'company_name', type: 'string', default: '' },
 					{ displayName: 'Company Website', name: 'company_domain', type: 'string', default: '', placeholder: 'northwind.example' },
+					{ displayName: 'Country', name: 'country_code', type: 'string', default: '', description: 'A name or a two-letter code, like Germany or DE. Splee uses it for the emails\' language and sending hours.' },
 					{ displayName: 'First Name', name: 'first_name', type: 'string', default: '' },
 					{ displayName: 'Full Name', name: 'full_name', type: 'string', default: '' },
 					{ displayName: 'Job Title', name: 'title', type: 'string', default: '' },

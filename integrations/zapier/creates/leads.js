@@ -2,7 +2,7 @@
 
 const { url, filled, findLead, STATUSES, projectField } = require('../lib/splee');
 
-const LEAD_FIELDS = ['full_name', 'first_name', 'last_name', 'title', 'company_name', 'company_domain', 'linkedin_url', 'city', 'phone'];
+const LEAD_FIELDS = ['full_name', 'first_name', 'last_name', 'title', 'company_name', 'company_domain', 'linkedin_url', 'city', 'country_code', 'phone'];
 
 const emailField = { key: 'email', label: 'Email', required: true, type: 'string' };
 
@@ -29,6 +29,7 @@ module.exports = [
         { key: 'company_domain', label: 'Company website', helpText: 'Like northwind.example.' },
         { key: 'linkedin_url', label: 'LinkedIn URL' },
         { key: 'city', label: 'City' },
+        { key: 'country_code', label: 'Country', helpText: "A name or a two-letter code, like Germany or DE. Splee uses it for the emails' language and sending hours." },
         { key: 'phone', label: 'Phone', helpText: 'With the country code, like +44 20 7946 0000.' },
       ],
       perform: async (z, bundle) => {

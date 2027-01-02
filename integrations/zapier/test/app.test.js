@@ -125,9 +125,9 @@ test('the dropdowns list projects and the chosen project\'s campaigns', async ()
 
 test('add or update lead sends only the filled fields', async () => {
   const { z, sent } = fakeZ({ [`POST /projects/${PROJECT}/leads/upsert`]: (req) => ({ data: { created: true, id: 'l1', ...req.body } }) });
-  const input = { project_id: PROJECT, segment_id: '', email: 'sarah@northwind.example', full_name: 'Sarah Chen', title: '', phone: undefined };
+  const input = { project_id: PROJECT, segment_id: '', email: 'sarah@northwind.example', full_name: 'Sarah Chen', country_code: 'Germany', title: '', phone: undefined };
   const lead = await App.creates.upsert_lead.operation.perform(z, bundle(input));
-  assert.deepEqual(sent[0].body, { email: 'sarah@northwind.example', full_name: 'Sarah Chen' });
+  assert.deepEqual(sent[0].body, { email: 'sarah@northwind.example', full_name: 'Sarah Chen', country_code: 'Germany' });
   assert.equal(lead.created, true);
 });
 

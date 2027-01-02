@@ -12,6 +12,9 @@
     "node": ">=18"
   },
   "dependencies": {
-    "zapier-platform-core": "19.3.0"
+    "zapier-platform-core": "19.4.0"
+  },
+  "overrides": {
+    "semver": "^7.8.6"
   }
 }
