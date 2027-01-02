@@ -7,13 +7,14 @@ import { PageBody, PageHeader } from "@/components/app/page-header";
 import { CompanyProfile, RerunModal } from "@/components/app/work/company-profile";
 import { RunProgress } from "@/components/app/work/run-progress";
 import { SetupChecklist } from "@/components/app/work/setup-checklist";
-import { ListSkeleton, LoadError, MicroLabel } from "@/components/app/work/states";
+import { ListSkeleton, LoadError, MicroLabel, toastError } from "@/components/app/work/states";
 import { SegmentIcon } from "@/components/app/work/status";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card, EmptyState, Skeleton } from "@/components/ui/misc";
 import type { ProjectDetail, ProjectSummary, SegmentWithStats } from "@/lib/types";
 import { compact } from "@/lib/utils";
 import { fetcher } from "@/hooks/use-me";
+import { api } from "@/lib/api";
 
 // The slug is the domain, or `p-<project id>` for projects without a website (same convention as the public demo).
 export default function OnboardingRunPage({ params }: PageProps<"/app/onboarding/[domain]">) {
@@ -21,6 +22,7 @@ export default function OnboardingRunPage({ params }: PageProps<"/app/onboarding
   const slug = decodeURIComponent(domain);
   const byId = slug.startsWith("p-") ? slug.slice(2) : null;
   const [rerunning, setRerunning] = useState(false);
+  const [continuing, setContinuing] = useState(false);
 
   const { data: projects, error: listError, mutate: retryList } = useSWR<ProjectSummary[]>(byId ? null : "/projects", fetcher);
   const projectId =
@@ -62,6 +64,20 @@ export default function OnboardingRunPage({ params }: PageProps<"/app/onboarding
   // A run that stopped after step 1 leaves the project `ready` so research can be re-run, but onboarding isn't done.
   const failed = project.status === "failed" || run?.status === "failed" || run?.status === "cancelled";
   const done = !failed && project.status !== "researching";
+  // Before step 2 there's nothing to keep, so continuing would be the same as running it again.
+  const canContinue = failed && !!run && run.step > 1;
+
+  const resume = async () => {
+    setContinuing(true);
+    try {
+      await api(`/projects/${project.id}/research`, { body: { resume: true } });
+      await mutate();
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setContinuing(false);
+    }
+  };
 
   return (
     <>
@@ -75,7 +91,9 @@ export default function OnboardingRunPage({ params }: PageProps<"/app/onboarding
         }
         description={
           failed
-            ? "Run it again. You can tell the agent what it got wrong."
+            ? canContinue
+              ? "Continue where it stopped, or run it again from the start and tell the agent what it got wrong."
+              : "Run it again. You can tell the agent what it got wrong."
             : done
               ? "Review the campaigns, connect a mailbox and start sending."
               : "Splee is researching your company and market. You can leave this page, the agent keeps working."
@@ -83,8 +101,13 @@ export default function OnboardingRunPage({ params }: PageProps<"/app/onboarding
         actions={
           <>
             {/* Up here because on a phone the company profile's own Re-run button is below the fold. */}
+            {canContinue && (
+              <Button onClick={resume} loading={continuing}>
+                Continue
+              </Button>
+            )}
             {failed && (
-              <Button onClick={() => setRerunning(true)}>
+              <Button variant={canContinue ? "outline" : "primary"} onClick={() => setRerunning(true)}>
                 <RefreshCw className="size-4" /> Re-run research
               </Button>
             )}
