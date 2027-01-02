@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use super::explore::load_project;
 use super::sdk::Call;
-use super::write::WriterSettings;
+use super::write::{WriterSettings, has_placeholder};
 use super::{Ctx, Outcome, kind};
 use crate::{hooks, mail};
 use crate::models::{EmailMessage, Lead, Project};
@@ -354,10 +354,23 @@ pub async fn draft_run(ctx: &Ctx) -> anyhow::Result<Outcome> {
         },
     );
     let schema = json!({"type": "object", "properties": {"body": {"type": "string"}}, "required": ["body"]});
-    let draft: ReplyDraft = ctx.ask(&Call::writing(REPLIER, prompt, schema)).await?;
+    // In approve mode the hot alert in Slack waits for the draft, to offer sending it. Without one it still has to go out.
+    let alerts_slack = mode == "approve" && !manual && t.inbound.classification.as_deref() == Some("hot");
+    let asked: anyhow::Result<ReplyDraft> = ctx.ask(&Call::writing(REPLIER, prompt, schema)).await;
+    let written = asked.and_then(|d| if d.body.trim().is_empty() { Err(anyhow::anyhow!("the reply came back empty")) } else { Ok(d) });
+    let draft = match written {
+        Ok(draft) => draft,
+        Err(e) => {
+            if alerts_slack {
+                crate::slack::post_hot_reply(&ctx.state, t.lead.id).await;
+            }
+            return Err(e);
+        }
+    };
 
     let subject = if t.inbound.subject.to_lowercase().starts_with("re:") { t.inbound.subject.clone() } else { format!("Re: {}", t.inbound.subject) };
-    let auto = mode == "auto" && !manual;
+    // A reply with a blank like [Your Name] left in it waits for a person instead of going out on its own.
+    let auto = mode == "auto" && !manual && !has_placeholder(&draft.body);
     // Writing takes a few seconds. If someone answered the lead by hand meanwhile, this draft would be a second answer.
     // The lead lock makes this check and the manual reply's cancelling of drafts take turns. A reply cancelled before it went,
     // like one sent later, answered nothing.
@@ -616,5 +629,24 @@ mod tests {
         assert_eq!(follow_ups().await, 0);
         sqlx::query("delete from email_messages where id = $1").bind(answer).execute(&db).await.unwrap();
         assert_eq!(follow_ups().await, 1);
+    }
+
+    #[sqlx::test]
+    #[ignore = "needs Postgres"]
+    async fn a_reply_with_a_blank_left_in_it_waits_for_a_person(db: PgPool) {
+        let c = seed(&db, 0).await;
+        sqlx::query("insert into project_settings (project_id, auto_reply_mode) values ($1, 'auto')").bind(c.project).execute(&db).await.unwrap();
+        for (body, status) in [("Hi Anna, it's 20 euros a month.", Some("scheduled")), ("Hi Anna, it's 20 euros a month.\n[Your Name]", Some("draft")), (" \n", None)] {
+            let lead = add_leads(&db, &c, 1).await.remove(0);
+            let asked = reply(&db, c.project, lead.id, "What does it cost?").await;
+            let ctx = run(&db, c.project, "draft_reply", asked, json!({ "body": body })).await;
+            assert_eq!(draft_run(&ctx).await.is_ok(), status.is_some(), "{body:?}");
+            let saved: Option<String> = sqlx::query_scalar("select status from email_messages where lead_id = $1 and kind = 'auto_reply'")
+                .bind(lead.id)
+                .fetch_optional(&db)
+                .await
+                .unwrap();
+            assert_eq!(saved.as_deref(), status, "{body:?}");
+        }
     }
 }
