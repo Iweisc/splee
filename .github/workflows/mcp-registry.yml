@@ -1,0 +1,26 @@
+name: MCP Registry
+
+# Lists Splee's MCP server on registry.modelcontextprotocol.io. The registry refuses a version it already has, so raise the one in
+# server.json with every change to that file.
+on:
+  push:
+    branches: [main]
+    paths: [server.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Proves to the registry that this repo owns the io.github.Iweisc name.
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSLO https://github.com/modelcontextprotocol/registry/releases/download/v1.8.28/mcp-publisher_linux_amd64.tar.gz
+          echo "8ba42ca239ce11eea875c006dd258e7992ee0bbac2ebc8adcb3a5aeeb9493943  mcp-publisher_linux_amd64.tar.gz" | sha256sum -c
+          tar xzf mcp-publisher_linux_amd64.tar.gz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
