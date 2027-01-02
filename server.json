@@ -1,0 +1,32 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Iweisc/splee",
+  "title": "Splee",
+  "description": "Self-hosted AI SDR: find companies and people, write cold emails and approve them before they send.",
+  "version": "0.2.0",
+  "websiteUrl": "https://iweisc.github.io/splee/",
+  "repository": {
+    "url": "https://github.com/Iweisc/splee",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://{splee_host}/api/mcp",
+      "variables": {
+        "splee_host": {
+          "description": "The address of your own Splee, like splee.example.com. Splee has no shared server, so install it first.",
+          "isRequired": true
+        }
+      },
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer and an API key from Splee's API keys page. Leave it out to sign in with OAuth instead.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
