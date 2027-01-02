@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::agent::{self, kind};
 use crate::hooks::ChatAlert;
+use crate::mail::COMPANY_REPLIED;
 use crate::models::Ts;
 use crate::state::AppState;
 
@@ -120,7 +121,8 @@ pub struct CampaignQueue {
     pub name: String,
     /// Leads with a first email written and not sent yet, drafts waiting for approval included.
     pub queued: i64,
-    /// Leads with an address and no first email.
+    /// Leads with an address and no first email that write::leads_without_initial would write to. Counting one it skips would start a run
+    /// that writes nothing, over and over.
     pub unwritten: i64,
     /// Companies not searched for people yet.
     pub new_companies: i64,
@@ -163,13 +165,14 @@ pub fn pick(campaigns: &[CampaignQueue], need: i64) -> Option<(&CampaignQueue, S
 }
 
 async fn campaigns(db: &PgPool, project_id: Uuid, now: Ts) -> sqlx::Result<Vec<CampaignQueue>> {
-    sqlx::query_as(
+    sqlx::query_as(&format!(
         "select s.id, s.name,
            (select count(*) from leads l where l.segment_id = s.id and exists (
               select 1 from email_messages e where e.lead_id = l.id and e.kind = 'initial' and e.status in ('draft', 'approved', 'scheduled'))
            ) as queued,
            (select count(*) from leads l where l.segment_id = s.id and l.email is not null and l.status in ('new', 'queued')
               and not exists (select 1 from email_messages e where e.lead_id = l.id and e.kind = 'initial' and e.status <> 'cancelled')
+              and not {COMPANY_REPLIED}
            ) as unwritten,
            (select count(*) from companies c where c.segment_id = s.id and c.status = 'new') as new_companies,
            exists (select 1 from agent_runs r where r.project_id = s.project_id and r.status in ('queued', 'running')
@@ -180,7 +183,7 @@ async fn campaigns(db: &PgPool, project_id: Uuid, now: Ts) -> sqlx::Result<Vec<C
          from segments s
          where s.project_id = $1 and s.status in ('working', 'scaling') and s.archived_at is null
          order by s.status = 'scaling' desc, s.position, s.created_at",
-    )
+    ))
     .bind(project_id)
     .bind(now)
     .bind(RETRY_AFTER_HOURS)
@@ -490,6 +493,31 @@ pub(crate) mod tests {
 
     async fn note_of(db: &PgPool, project: Uuid) -> String {
         sqlx::query_scalar("select autopilot_note from project_settings where project_id = $1").bind(project).fetch_one(db).await.unwrap()
+    }
+
+    #[sqlx::test]
+    #[ignore = "needs Postgres"]
+    async fn leads_at_a_company_that_replied_do_not_hold_up_a_campaign(db: PgPool) {
+        let s = seed(&db).await;
+        for (email, status) in [("ana@physio.example", "replied"), ("ben@physio.example", "new")] {
+            sqlx::query("insert into leads (project_id, segment_id, email, company_domain, status) values ($1, $2, $3, 'physio.example', $4)")
+                .bind(s.project)
+                .bind(s.campaign)
+                .bind(email)
+                .bind(status)
+                .execute(&db)
+                .await
+                .unwrap();
+        }
+        let next = async || {
+            let run = check(&s.state, s.project, Utc::now()).await.unwrap().unwrap();
+            sqlx::query("update agent_runs set status = 'succeeded' where id = $1").bind(run).execute(&db).await.unwrap();
+            started(&db, run).await.0
+        };
+        assert_eq!(next().await, kind::WRITE_EMAILS);
+        // Once Ana's reply stops her company, nobody writes to Ben, so the campaign needs new companies.
+        sqlx::query("update project_settings set stop_company_on_reply = true where project_id = $1").bind(s.project).execute(&db).await.unwrap();
+        assert_eq!(next().await, kind::FIND_COMPANIES);
     }
 
     // Ignored by default: sqlx::test creates throwaway databases on the DATABASE_URL server, which may come from .env. See CONTRIBUTING.md.
