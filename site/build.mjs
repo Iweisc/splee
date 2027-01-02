@@ -99,7 +99,7 @@ const home = `
 <div class="wrap">
 <h2>Install it with Docker</h2>
 <div class="code"><pre tabindex="0" aria-label="Install commands"><code>${esc(INSTALL)}</code></pre><button type="button" id="copy">Copy</button></div>
-<p class="after">Then open <code>http://localhost:3333</code>, sign up and paste your website. The images run on Intel, AMD and Apple silicon. For a server with its own domain, follow <a href="${REPO}#running-it-for-real">Running it for real</a>.</p>
+<p class="after">Then open <code>http://localhost:3333</code>, sign up and paste your website. The images run on Intel, AMD and Apple silicon. For a server with its own domain, follow <a href="${REPO}/blob/main/docs/self-hosting.md">Self-hosting Splee</a>.</p>
 </div>
 </section>
 
@@ -263,7 +263,7 @@ function comparison(r) {
 <p class="source">${r.name}'s details come from <a href="${r.source}">its pricing page</a>, checked on ${CHECKED}. If something is out of date, please <a href="${REPO}/issues">open an issue</a>.</p>
 ${r.move ? MOVE(r.name) : `<h2>Moving from ${r.name}</h2><p>Export your contacts from ${r.name} as a CSV file and import it into a Splee campaign.</p>`}
 <h2>Try Splee</h2>
-<p>You need Docker and a Claude subscription or an Anthropic API key. To use ChatGPT instead, see <a href="https://github.com/Iweisc/splee#running-on-codex">Running on Codex</a>.</p>
+<p>You need Docker and a Claude subscription or an Anthropic API key. To use ChatGPT instead, see <a href="https://github.com/Iweisc/splee#use-chatgpt-instead">Use ChatGPT instead</a>.</p>
 <p class="actions"><a class="button" href="{root}#install">Install Splee</a><a class="button quiet" href="${REPO}">Read the code</a></p>
 </div>
 </div>`;

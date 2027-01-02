@@ -1,5 +1,5 @@
 # The Splee Slack app. At https://api.slack.com/apps, choose Create New App, From a manifest, pick a workspace to develop it
-# in, and paste this with https://splee.example.com replaced by your PUBLIC_URL. See "Running it for real" in the README.
+# in, and paste this with https://splee.example.com replaced by your PUBLIC_URL. See "Setting up a server" in docs/self-hosting.md.
 display_information:
   name: Splee
   description: Send hot replies and approve emails from Slack.
