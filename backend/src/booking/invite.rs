@@ -2,6 +2,8 @@
 //! REQUEST puts it in their calendars and a later one with the same UID and a higher SEQUENCE moves it there. A CANCEL
 //! takes it out. The guest's reminder before the call is a plain email, since the invite is already in their calendar.
 
+use std::time::Duration;
+
 use chrono::Utc;
 use chrono_tz::Tz;
 
@@ -180,12 +182,39 @@ pub fn send(state: &AppState, page: &BookingPage, booking: &Booking, token: &str
         let host = Host::of(&mb);
         let ics = ics(&page, &host, &booking, change, &links);
         let method = if change == Change::Cancelled { "CANCEL" } else { "REQUEST" };
-        let to_guest = (booking.name.as_str(), booking.email.as_str(), to_guest(&page, &host, &booking, change, &links));
-        let to_host = (mb.from_name.as_str(), mb.email.as_str(), to_host(&page, &booking, change, &links));
-        for (name, email, (subject, body)) in [to_guest, to_host] {
-            if let Err(e) = crate::mail::send_invite(&state, &mb, (name, email), &subject, &body, &ics, method).await {
-                tracing::error!(error = %e, booking = %booking.id, "couldn't send a booking email");
-            }
-        }
+        let (guest_subject, guest_body) = to_guest(&page, &host, &booking, change, &links);
+        let (host_subject, host_body) = to_host(&page, &booking, change, &links);
+        tokio::join!(
+            deliver(&state, &booking, (&booking.name, &booking.email), &guest_subject, &guest_body, &ics, method),
+            deliver(&state, &booking, (&mb.from_name, &mb.email), &host_subject, &host_body, &ics, method),
+        );
     });
+}
+
+/// How long after each failed try the next one comes. The guest has nothing else that says when the call is or how to move it.
+const RETRY_AFTER: [Duration; 4] =
+    if cfg!(test) { [Duration::from_millis(200); 4] } else { [Duration::from_secs(60), Duration::from_secs(300), Duration::from_secs(900), Duration::from_secs(3600)] };
+
+/// Sends one side's email, trying again while the mail server is down or busy. Gives up early on an address that doesn't exist, and
+/// when the booking was moved or cancelled since, which sent a newer one.
+async fn deliver(state: &AppState, booking: &Booking, to: (&str, &str), subject: &str, body: &str, ics: &str, method: &str) {
+    for wait in RETRY_AFTER.map(Some).into_iter().chain([None]) {
+        let sent = async {
+            // Read each time, since someone may have fixed the mailbox meanwhile.
+            let mb: Mailbox = sqlx::query_as("select m.* from mailboxes m join booking_pages p on p.mailbox_id = m.id where p.id = $1")
+                .bind(booking.page_id)
+                .fetch_one(&state.db)
+                .await?;
+            crate::mail::send_invite(state, &mb, to, subject, body, ics, method).await
+        };
+        let Err(e) = sent.await else { return };
+        tracing::error!(error = %e, booking = %booking.id, retries = wait.is_some(), "couldn't send a booking email");
+        let refused = e.downcast_ref().is_some_and(crate::mail::smtp::recipient_rejected);
+        let Some(wait) = wait.filter(|_| !refused) else { return };
+        tokio::time::sleep(wait).await;
+        let current = sqlx::query_scalar("select sequence = $2 from bookings where id = $1").bind(booking.id).bind(booking.sequence).fetch_optional(&state.db).await;
+        if !matches!(current, Ok(Some(true)) | Err(_)) {
+            return;
+        }
+    }
 }

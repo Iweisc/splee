@@ -498,6 +498,49 @@ async fn the_guest_is_reminded_once_the_pages_hours_before_the_call(db: PgPool) 
 
 #[sqlx::test]
 #[ignore = "needs Postgres"]
+async fn a_booking_email_goes_out_once_the_mail_server_is_back_unless_the_call_changed(db: PgPool) {
+    let mut state = state(db.clone());
+    state.cfg = Arc::new(Config { sending_enabled: true, ..(*state.cfg).clone() });
+    let (_, _, mb, page) = setup(&db, "Acme").await;
+    let (port, sent) = smtp_sink().await;
+    let down = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
+    let point_at = async |port: u16| {
+        sqlx::query("update mailboxes set smtp_host = '127.0.0.1', smtp_port = $2, smtp_security = 'none' where id = $1")
+            .bind(mb.id)
+            .bind(i32::from(port))
+            .execute(&db)
+            .await
+            .unwrap();
+    };
+    // Each email's method, once two have arrived and no more come.
+    let methods = async || {
+        for _ in 0..50 {
+            if sent.lock().unwrap().len() >= 2 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+        let messages = std::mem::take(&mut *sent.lock().unwrap());
+        messages.iter().map(|m| String::from_utf8_lossy(m).to_lowercase().contains("method=cancel")).collect::<Vec<_>>()
+    };
+    let slots = open_slots(&state, &page, None).await.unwrap();
+
+    point_at(down).await;
+    book(&state, &page, slots[0], &guest("sarah@brightline.example"), "10.0.0.1").await.unwrap();
+    point_at(port).await;
+    assert_eq!(methods().await, [false, false], "the invite reaches the guest and the host, once each");
+
+    // Cancelled while the server is down, only the cancellation goes out.
+    point_at(down).await;
+    let (_, token) = book(&state, &page, slots[4], &guest("jo@brightline.example"), "10.0.0.2").await.unwrap();
+    cancel(&state, &token).await.unwrap();
+    point_at(port).await;
+    assert_eq!(methods().await, [true, true]);
+}
+
+#[sqlx::test]
+#[ignore = "needs Postgres"]
 async fn a_booking_stops_the_sequence_for_colleagues_when_the_project_says_so(db: PgPool) {
     let state = state(db.clone());
     let (_, project, ..) = setup(&db, "Acme").await;
