@@ -1,0 +1,250 @@
+AD andorra
+AE united arab emirates|uae|u.a.e.
+AF afghanistan
+AG antigua & barbuda|antigua and barbuda
+AI anguilla
+AL albania
+AM armenia
+AO angola
+AQ antarctica
+AR argentina
+AS american samoa
+AT austria|österreich|osterreich
+AU australia
+AW aruba
+AX åland islands|aland islands
+AZ azerbaijan
+BA bosnia & herzegovina|bosnia and herzegovina
+BB barbados
+BD bangladesh
+BE belgium|belgique|belgië|belgie
+BF burkina faso
+BG bulgaria
+BH bahrain
+BI burundi
+BJ benin
+BL st. barthélemy|st. barthelemy
+BM bermuda
+BN brunei
+BO bolivia
+BQ caribbean netherlands
+BR brazil|brasil
+BS bahamas
+BT bhutan
+BV bouvet island
+BW botswana
+BY belarus
+BZ belize
+CA canada
+CC cocos (keeling) islands
+CD congo - kinshasa
+CF central african republic
+CG congo - brazzaville
+CH switzerland|schweiz|suisse|svizzera
+CI côte d’ivoire|cote d'ivoire|ivory coast
+CK cook islands
+CL chile
+CM cameroon
+CN china
+CO colombia
+CR costa rica
+CU cuba
+CV cape verde
+CW curaçao|curacao
+CX christmas island
+CY cyprus
+CZ czechia|czech republic
+DE germany|deutschland
+DJ djibouti
+DK denmark|danmark
+DM dominica
+DO dominican republic
+DZ algeria
+EC ecuador
+EE estonia
+EG egypt
+EH western sahara
+ER eritrea
+ES spain|españa|espana
+ET ethiopia
+FI finland|suomi
+FJ fiji
+FK falkland islands
+FM micronesia
+FO faroe islands
+FR france
+GA gabon
+GB united kingdom|uk|u.k.|great britain|england|scotland|wales|northern ireland
+GD grenada
+GE georgia
+GF french guiana
+GG guernsey
+GH ghana
+GI gibraltar
+GL greenland
+GM gambia
+GN guinea
+GP guadeloupe
+GQ equatorial guinea
+GR greece
+GS south georgia & south sandwich islands|south georgia and south sandwich islands
+GT guatemala
+GU guam
+GW guinea-bissau
+GY guyana
+HK hong kong sar china|hong kong
+HM heard island & mcdonald islands|heard island and mcdonald islands
+HN honduras
+HR croatia
+HT haiti
+HU hungary
+ID indonesia
+IE ireland|republic of ireland
+IL israel
+IM isle of man
+IN india
+IO british indian ocean territory
+IQ iraq
+IR iran|iran, islamic republic of
+IS iceland
+IT italy|italia
+JE jersey
+JM jamaica
+JO jordan
+JP japan
+KE kenya
+KG kyrgyzstan
+KH cambodia
+KI kiribati
+KM comoros
+KN st. kitts & nevis|st. kitts and nevis
+KP north korea
+KR south korea|korea|republic of korea|korea, republic of
+KW kuwait
+KY cayman islands
+KZ kazakhstan
+LA laos
+LB lebanon
+LC st. lucia
+LI liechtenstein
+LK sri lanka
+LR liberia
+LS lesotho
+LT lithuania
+LU luxembourg
+LV latvia
+LY libya
+MA morocco
+MC monaco
+MD moldova
+ME montenegro
+MF st. martin
+MG madagascar
+MH marshall islands
+MK north macedonia|macedonia
+ML mali
+MM myanmar (burma)|burma
+MN mongolia
+MO macao sar china|macau
+MP northern mariana islands
+MQ martinique
+MR mauritania
+MS montserrat
+MT malta
+MU mauritius
+MV maldives
+MW malawi
+MX mexico|méxico
+MY malaysia
+MZ mozambique
+NA namibia
+NC new caledonia
+NE niger
+NF norfolk island
+NG nigeria
+NI nicaragua
+NL netherlands|the netherlands|holland|nederland
+NO norway|norge
+NP nepal
+NR nauru
+NU niue
+NZ new zealand
+OM oman
+PA panama
+PE peru
+PF french polynesia
+PG papua new guinea
+PH philippines
+PK pakistan
+PL poland|polska
+PM st. pierre & miquelon|st. pierre and miquelon
+PN pitcairn islands
+PR puerto rico
+PS palestinian territories
+PT portugal
+PW palau
+PY paraguay
+QA qatar
+RE réunion|reunion
+RO romania
+RS serbia
+RU russia|russian federation
+RW rwanda
+SA saudi arabia
+SB solomon islands
+SC seychelles
+SD sudan
+SE sweden|sverige
+SG singapore
+SH st. helena, ascension & tristan da cunha|st. helena, ascension and tristan da cunha
+SI slovenia
+SJ svalbard & jan mayen|svalbard and jan mayen
+SK slovakia
+SL sierra leone
+SM san marino
+SN senegal
+SO somalia
+SR suriname
+SS south sudan
+ST são tomé & príncipe|sao tome & principe|são tomé and príncipe
+SV el salvador
+SX sint maarten
+SY syria
+SZ eswatini
+TC turks & caicos islands|turks and caicos islands
+TD chad
+TF french southern and antarctic lands
+TG togo
+TH thailand
+TJ tajikistan
+TK tokelau
+TL timor-leste
+TM turkmenistan
+TN tunisia
+TO tonga
+TR türkiye|turkiye|turkey
+TT trinidad & tobago|trinidad and tobago
+TV tuvalu
+TW taiwan|taiwan, province of china
+TZ tanzania
+UA ukraine
+UG uganda
+UM u.s. outlying islands
+US united states|usa|u.s.|u.s.a.|united states of america|america
+UY uruguay
+UZ uzbekistan
+VA vatican city
+VC st. vincent & grenadines|st. vincent and grenadines
+VE venezuela
+VG british virgin islands
+VI u.s. virgin islands
+VN vietnam|viet nam
+VU vanuatu
+WF wallis & futuna|wallis and futuna
+WS samoa
+XK kosovo
+YE yemen
+YT mayotte
+ZA south africa
+ZM zambia
+ZW zimbabwe

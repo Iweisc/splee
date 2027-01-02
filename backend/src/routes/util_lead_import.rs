@@ -229,11 +229,20 @@ pub(super) fn profile_key(url: &str) -> Option<String> {
     crate::unipile::profile_id(url).map(str::to_lowercase)
 }
 
-/// An ISO 3166-1 alpha-2 code like "GB", or "" for anything else, such as a country's full name, so imported leads
-/// hold the same kind of code as the ones the agent finds.
+/// A line per country: its code, then the names it goes by, lowercased and split by |. The English ones are what
+/// frontend/src/lib/countries.ts shows, so an export from Splee imports again.
+const COUNTRY_NAMES: &str = include_str!("country_names.txt");
+
+/// The ISO 3166-1 alpha-2 code for "GB", "UK" or "United Kingdom", so imported leads hold the same kind of code as the ones the
+/// agent finds. "" for anything else.
 pub fn country_code(raw: &str) -> String {
-    let code = raw.trim().to_ascii_uppercase();
-    if code.len() == 2 && code.bytes().all(|b| b.is_ascii_uppercase()) { code } else { String::new() }
+    let typed = raw.trim().to_lowercase();
+    let named = COUNTRY_NAMES.lines().filter_map(|l| l.split_once(' ')).find(|(_, names)| names.split('|').any(|n| n == typed));
+    match named {
+        Some((code, _)) => code.to_string(),
+        None if typed.len() == 2 && typed.bytes().all(|b| b.is_ascii_lowercase()) => typed.to_uppercase(),
+        None => String::new(),
+    }
 }
 
 #[cfg(test)]
@@ -241,9 +250,12 @@ mod tests {
     use super::country_code;
 
     #[test]
-    fn keeps_only_two_letter_country_codes() {
-        assert_eq!(country_code(" gb "), "GB");
-        assert_eq!(country_code("United Kingdom"), "");
-        assert_eq!(country_code("U1"), "");
+    fn a_country_is_read_from_its_code_or_its_name() {
+        for (typed, code) in [(" gb ", "GB"), ("United Kingdom", "GB"), ("UK", "GB"), ("germany", "DE"), ("Deutschland", "DE"), ("ESPA\u{d1}A", "ES"), ("usa", "US")] {
+            assert_eq!(country_code(typed), code, "{typed}");
+        }
+        for typed in ["", "U1", "Europe", "Springfield"] {
+            assert_eq!(country_code(typed), "", "{typed}");
+        }
     }
 }
