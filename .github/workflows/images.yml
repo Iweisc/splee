@@ -29,16 +29,16 @@ jobs:
     env:
       SPLEE_VERSION: ${{ github.sha }}-${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: backend
           load: true
           tags: ghcr.io/iweisc/splee-api:${{ env.SPLEE_VERSION }}
           cache-from: type=gha,scope=api-${{ matrix.arch }}
           cache-to: type=gha,scope=api-${{ matrix.arch }},mode=max
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: frontend
           load: true
