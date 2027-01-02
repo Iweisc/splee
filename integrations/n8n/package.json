@@ -18,7 +18,7 @@
     "nodes": ["dist/nodes/Splee/Splee.node.js", "dist/nodes/SpleeTrigger/SpleeTrigger.node.js"]
   },
   "devDependencies": {
-    "n8n-workflow": "^2.16.0",
+    "n8n-workflow": "^2.50.16",
     "typescript": "^5.9.0"
   },
   "overrides": {
