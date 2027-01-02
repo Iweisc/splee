@@ -31,7 +31,7 @@ Run what CI runs:
 
 These tests create and drop throwaway databases on that server. Without `DATABASE_URL` set they'd use the one in `backend/.env`, so never run them against a server with real data.
 
-CI doesn't run the extension's tests, which read saved pages with each page reader. Run them when you change `extension/`:
+When you change `extension/`, run its tests too. They read saved pages with each page reader:
 
 ```sh
 (cd extension && npm install && npm test)
