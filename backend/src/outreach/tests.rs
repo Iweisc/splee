@@ -352,4 +352,12 @@ fn variables_become_splee_fields_and_unknown_ones_stay() {
     assert_eq!(splee_fields("{{lastName}} {{jobTitle}} {{city}} {{senderName}}"), "{last_name} {title} {city} {sender_name}");
     assert_eq!(plain_text("<p>One &amp; two</p><p>Three<br>four</p>"), "One & two\n\nThree\nfour");
     assert_eq!(plain_text("Plain\ntext"), "Plain\ntext");
+    // Links keep their address, unless it's the link's text already or isn't a page.
+    assert_eq!(plain_text(r#"Grab a time <a class="x" href="https://cal.com/maya/20min?a=1&amp;b=2" target="_blank">here</a>."#), "Grab a time here (https://cal.com/maya/20min?a=1&b=2).");
+    assert_eq!(plain_text(r#"<a href="https://acme.com/">acme.com</a> or <a href='mailto:maya@acme.com'>maya@acme.com</a>"#), "acme.com or maya@acme.com");
+    assert_eq!(plain_text(r#"<a href="{{unsubscribe}}">Opt out</a>"#), "Opt out");
+    assert_eq!(plain_text(r#"Book: <a href="{{calendar}}"><img src="x.png"></a>"#), "Book: {{calendar}}");
+    // Every entity is decoded once, and a bare & or one that isn't an entity stays.
+    assert_eq!(plain_text("It&#8217;s at Caf&eacute; M&uuml;ller &ndash; R&amp;D&nbsp;&#x1F44B;"), "It\u{2019}s at Caf\u{e9} M\u{fc}ller \u{2013} R&D \u{1f44b}");
+    assert_eq!(plain_text("Q&A, AT&T; &amp;eacute; & more"), "Q&A, AT&T; &eacute; & more");
 }
