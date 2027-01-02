@@ -67,7 +67,7 @@ Splee does the job of [Explee](https://explee.com), Instantly, Smartlead or leml
 
 Pick a hosted tool if you want a big contact database or don't want to run a server. Splee has no contact database. It searches for people, which takes longer than exporting a list.
 
-Prices and limits side by side: [Instantly](https://iweisc.github.io/splee/instantly-alternative/), [Smartlead](https://iweisc.github.io/splee/smartlead-alternative/), [lemlist](https://iweisc.github.io/splee/lemlist-alternative/), [Apollo](https://iweisc.github.io/splee/apollo-alternative/).
+Prices and limits side by side: [Explee](https://iweisc.github.io/splee/explee-alternative/), [Instantly](https://iweisc.github.io/splee/instantly-alternative/), [Smartlead](https://iweisc.github.io/splee/smartlead-alternative/), [lemlist](https://iweisc.github.io/splee/lemlist-alternative/), [Apollo](https://iweisc.github.io/splee/apollo-alternative/).
 
 ## Contributing
 

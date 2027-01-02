@@ -1,5 +1,5 @@
 // Builds the project website into site/dist. Run `node site/build.mjs`, then serve that folder.
-// Plain strings on purpose: it's five pages, and GitHub Pages only needs files.
+// Plain strings on purpose: it's a handful of pages, and GitHub Pages only needs files.
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -132,6 +132,7 @@ const home = `
 <div class="wrap">
 <h2>Compare it with what you use now</h2>
 <ul class="others">
+<li><a href="{root}explee-alternative/">Splee and Explee</a></li>
 <li><a href="{root}instantly-alternative/">Splee and Instantly</a></li>
 <li><a href="{root}smartlead-alternative/">Splee and Smartlead</a></li>
 <li><a href="{root}lemlist-alternative/">Splee and lemlist</a></li>
@@ -161,6 +162,25 @@ const MOVE = (name) => `<h2>Moving from ${name}</h2>
 <p>Paste your ${name} API key into Splee and pick the campaigns you want. Each one arrives as a draft with its emails and leads, and Splee knows who was already contacted, replied, bounced or unsubscribed, so nobody gets the same email twice.</p>${name === "Smartlead" ? "<p>Smartlead includes API access from its $94 plan up.</p>" : ""}`;
 
 const rivals = [
+  {
+    path: "explee-alternative/",
+    name: "Explee",
+    description: "An open-source Explee alternative you host yourself. How Splee and Explee compare on price, whose mailboxes send, where the leads come from and setup.",
+    intro: "Explee is a hosted agent that finds companies, writes to them and charges for each email it sends. Splee was modelled on it. It's free software that does the same job from your own server and your own mailboxes.",
+    theirs: ["You want to start today, without setting up mailboxes or a server.", "You want leads from a large contact database.", "You'd rather pay for each email than run anything yourself."],
+    ours: ["You want the emails to come from your own address.", "You want your leads and replies in your own database.", "You already pay for Claude or ChatGPT and don't want a bill for each email on top."],
+    table: {
+      Price: "$0.04 for each email sent, with no subscription. New accounts get $30 of credit once they add a card.",
+      "Where it runs": "Explee's servers",
+      "Source code": "Closed",
+      "Email accounts": "Explee's shared mailboxes by default. Your own domain with five mailboxes costs $17 a month.",
+      "Finding leads": "Explee's own database, which it says has more than 105 million companies. Finding leads is free.",
+      LinkedIn: "Teamscope found no LinkedIn steps",
+    },
+    ours_extra: { "Email accounts": "Your own mailboxes, as many as you like" },
+    source: `Explee's own pages couldn't be read automatically, so its details come from two reviews, by <a href="https://kompanion.online/en/explee-review/">Kompanion</a> (December 1, 2026), which earns a commission from Explee, and <a href="https://teamscope.io/blog/explee-review-alternatives">Teamscope</a> (December 20, 2026), which sells a competing service.`,
+    move: "<p>Splee can't bring campaigns over from Explee. If you have your contacts as a CSV or Excel file, you can import them into a Splee campaign.</p>",
+  },
   {
     path: "instantly-alternative/",
     name: "Instantly",
@@ -260,8 +280,8 @@ function comparison(r) {
 <thead><tr><th scope="col" aria-label="What is compared"></th><th scope="col">Splee</th><th scope="col">${r.name}</th></tr></thead>
 <tbody>${Object.entries(r.table).map(([k, v]) => `<tr><th scope="row">${k}</th><td>${ours[k]}</td><td>${v}</td></tr>`).join("\n")}</tbody>
 </table></div>
-<p class="source">${r.name}'s details come from <a href="${r.source}">its pricing page</a>, checked on ${CHECKED}. If something is out of date, please <a href="${REPO}/issues">open an issue</a>.</p>
-${r.move ? MOVE(r.name) : `<h2>Moving from ${r.name}</h2><p>Export your contacts from ${r.name} as a CSV file and import it into a Splee campaign.</p>`}
+<p class="source">${r.source.startsWith("https://") ? `${r.name}'s details come from <a href="${r.source}">its pricing page</a>, checked on ${CHECKED}.` : r.source} If something is out of date, please <a href="${REPO}/issues">open an issue</a>.</p>
+${r.move === true ? MOVE(r.name) : `<h2>Moving from ${r.name}</h2>${r.move ?? `<p>Export your contacts from ${r.name} as a CSV file and import it into a Splee campaign.</p>`}`}
 <h2>Try Splee</h2>
 <p>You need Docker and a Claude subscription or an Anthropic API key. To use ChatGPT instead, see <a href="https://github.com/Iweisc/splee#use-chatgpt-instead">Use ChatGPT instead</a>.</p>
 <p class="actions"><a class="button" href="{root}#install">Install Splee</a><a class="button quiet" href="${REPO}">Read the code</a></p>
