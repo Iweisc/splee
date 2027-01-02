@@ -196,7 +196,7 @@ const RETRY_AFTER: [Duration; 4] =
     if cfg!(test) { [Duration::from_millis(200); 4] } else { [Duration::from_secs(60), Duration::from_secs(300), Duration::from_secs(900), Duration::from_secs(3600)] };
 
 /// Sends one side's email, trying again while the mail server is down or busy. Gives up early on an address that doesn't exist, and
-/// when the booking was moved or cancelled since, which sent a newer one.
+/// when the booking was moved or cancelled since, which sends a newer one.
 async fn deliver(state: &AppState, booking: &Booking, to: (&str, &str), subject: &str, body: &str, ics: &str, method: &str) {
     for wait in RETRY_AFTER.map(Some).into_iter().chain([None]) {
         let sent = async {
@@ -205,16 +205,18 @@ async fn deliver(state: &AppState, booking: &Booking, to: (&str, &str), subject:
                 .bind(booking.page_id)
                 .fetch_one(&state.db)
                 .await?;
-            crate::mail::send_invite(state, &mb, to, subject, body, ics, method).await
+            // Last, so a booking changed while this waited for anything above isn't confirmed anymore.
+            let current: bool = sqlx::query_scalar("select exists (select 1 from bookings where id = $1 and sequence = $2)")
+                .bind(booking.id)
+                .bind(booking.sequence)
+                .fetch_one(&state.db)
+                .await?;
+            if current { crate::mail::send_invite(state, &mb, to, subject, body, ics, method).await } else { Ok(()) }
         };
         let Err(e) = sent.await else { return };
         tracing::error!(error = %e, booking = %booking.id, retries = wait.is_some(), "couldn't send a booking email");
         let refused = e.downcast_ref().is_some_and(crate::mail::smtp::recipient_rejected);
         let Some(wait) = wait.filter(|_| !refused) else { return };
         tokio::time::sleep(wait).await;
-        let current = sqlx::query_scalar("select sequence = $2 from bookings where id = $1").bind(booking.id).bind(booking.sequence).fetch_optional(&state.db).await;
-        if !matches!(current, Ok(Some(true)) | Err(_)) {
-            return;
-        }
     }
 }
