@@ -3607,6 +3607,7 @@ dependencies = [
  "claude-agent-sdk-rs",
  "csv",
  "dotenvy",
+ "encoding_rs",
  "flate2",
  "futures",
  "hex",

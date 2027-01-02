@@ -1,8 +1,10 @@
 //! Uploaded tables, from lead imports and questionnaires: a CSV, or the first sheet of an Excel or OpenDocument file.
 
+use std::borrow::Cow;
 use std::io::Cursor;
 
 use calamine::Reader;
+use encoding_rs::{Encoding, WINDOWS_1252};
 
 use crate::error::{AppError, AppResult};
 
@@ -14,8 +16,9 @@ pub(super) struct Csv {
 }
 
 pub(super) fn parse_csv(bytes: &[u8]) -> AppResult<Csv> {
-    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
-    let mut reader = csv::ReaderBuilder::new().flexible(true).trim(csv::Trim::All).from_reader(bytes);
+    let text = decode(bytes);
+    let bytes = text.as_bytes();
+    let mut reader = csv::ReaderBuilder::new().delimiter(delimiter(&text)).flexible(true).trim(csv::Trim::All).from_reader(bytes);
     let to_strings = |r: &csv::ByteRecord| r.iter().map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>();
     let invalid = |e: csv::Error| AppError::BadRequest(format!("Couldn't read the CSV: {e}"));
     let headers = to_strings(reader.byte_headers().map_err(invalid)?);
@@ -35,6 +38,42 @@ pub(super) fn parse_csv(bytes: &[u8]) -> AppResult<Csv> {
         rows.push((line, to_strings(&record)));
     }
     Ok(Csv { headers, rows })
+}
+
+/// The file as text. Excel's plain "CSV" is Windows-1252 in Western Europe and the Americas, where its "CSV UTF-8" is UTF-8 with a
+/// byte order mark and "Unicode Text" is UTF-16.
+fn decode(bytes: &[u8]) -> Cow<'_, str> {
+    if let Some((encoding, mark)) = Encoding::for_bom(bytes) {
+        return encoding.decode_without_bom_handling(&bytes[mark..]).0;
+    }
+    let text = String::from_utf8_lossy(bytes);
+    // Text in Windows-1252 has next to no valid UTF-8 beyond ASCII, so any other letter means UTF-8 with a few bad bytes.
+    let utf8 = !text.contains(char::REPLACEMENT_CHARACTER) || text.chars().any(|c| !c.is_ascii() && c != char::REPLACEMENT_CHARACTER);
+    if utf8 { text } else { WINDOWS_1252.decode_without_bom_handling(bytes).0 }
+}
+
+/// What separates the columns, by what the header row has most of outside quotes. Excel uses semicolons where the comma is the
+/// decimal mark, like in Germany and France.
+fn delimiter(text: &str) -> u8 {
+    let header = text.split(['\r', '\n']).find(|line| !line.trim().is_empty()).unwrap_or_default();
+    let mut quoted = false;
+    let (mut commas, mut semicolons, mut tabs) = (0, 0, 0);
+    for c in header.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            ',' if !quoted => commas += 1,
+            ';' if !quoted => semicolons += 1,
+            '\t' if !quoted => tabs += 1,
+            _ => {}
+        }
+    }
+    if tabs > commas && tabs > semicolons {
+        b'\t'
+    } else if semicolons > commas {
+        b';'
+    } else {
+        b','
+    }
 }
 
 /// How much an .xlsx or .ods may unzip to. Its sheet is read into memory whole, and a small file can unzip to gigabytes.
@@ -104,6 +143,26 @@ mod tests {
         let csv = parse_csv(b"\nemail\ra@x.example\r\rb@x.example\r\"c\r\nd\"\re@x.example\r\r").unwrap();
         let lines: Vec<_> = csv.rows.iter().map(|(line, cells)| (*line, cells[0].as_str())).collect();
         assert_eq!(lines, [(3, "a@x.example"), (5, "b@x.example"), (6, "c\r\nd"), (8, "e@x.example")]);
+    }
+
+    #[test]
+    fn a_csv_from_excel_keeps_its_columns_and_accents() {
+        let read = |bytes: &[u8]| {
+            let csv = parse_csv(bytes).unwrap();
+            (csv.headers, csv.rows.into_iter().map(|(_, cells)| cells).collect::<Vec<_>>())
+        };
+        let want = (vec!["email".to_string(), "first_name".to_string()], vec![vec!["a@x.example".to_string(), "J\u{fc}rgen".to_string()]]);
+        // German Excel's CSV: semicolons and Windows-1252.
+        assert_eq!(read(b"email;first_name\r\na@x.example;J\xFCrgen\r\n"), want);
+        assert_eq!(read("\u{feff}email;first_name\na@x.example;J\u{fc}rgen".as_bytes()), want);
+        assert_eq!(read("email,first_name\na@x.example,J\u{fc}rgen".as_bytes()), want);
+        // Unicode Text: tabs and UTF-16.
+        let utf16: Vec<u8> = "\u{feff}email\tfirst_name\r\na@x.example\tJ\u{fc}rgen\r\n".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert_eq!(read(&utf16), want);
+        // Semicolons in a quoted header and in the cells don't count, and one bad byte doesn't turn UTF-8 into something else.
+        let (headers, rows) = read("email,\"tags; notes; more\"\na@x.example,x;y;z".as_bytes());
+        assert_eq!((headers.len(), rows[0][1].as_str()), (2, "x;y;z"));
+        assert_eq!(read(b"email,first_name\na@x.example,J\xC3\xBCrgen \xFF").1[0][1], "J\u{fc}rgen \u{fffd}");
     }
 
     #[test]
