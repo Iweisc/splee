@@ -215,9 +215,9 @@ pub(super) fn lead_brief(lead: &Lead, signals: &CompanySignals) -> Value {
     brief
 }
 
-fn has_placeholder(text: &str) -> bool {
+pub(super) fn has_placeholder(text: &str) -> bool {
     let t = text.to_lowercase();
-    t.contains("{{") || t.contains("[name") || t.contains("[first") || t.contains("[company") || has_field(&t)
+    ["{{", "[name", "[first", "[company", "[your", "[insert"].iter().any(|blank| t.contains(blank)) || has_field(&t)
 }
 
 /// A field in single braces, like {last_name} or {sender_name}, that a template left unfilled.
@@ -1304,7 +1304,7 @@ mod tests {
         assert_eq!(super::fill_fields("Hi {first_name}, {{pain}}", &fields), None);
         assert_eq!(super::fill_fields("Hi {first_name} at {city}", &fields), None);
         // And what the writer sends back is dropped if it kept one.
-        assert!(super::has_placeholder("Hi Ana, from {sender_name}") && super::has_placeholder("{Last_Name}") && !super::has_placeholder("Hi Ana { not a field }"));
+        assert!(super::has_placeholder("Hi Ana, from {sender_name}") && super::has_placeholder("{Last_Name}") && super::has_placeholder("Best,\n[Your Name]") && !super::has_placeholder("Hi Ana { not a field }"));
     }
 
     #[test]
