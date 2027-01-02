@@ -68,6 +68,8 @@ To run Splee from source, see [Development](#development).
 
 **Does it work from Claude, ChatGPT, Claude Code or Cursor?** Yes. Splee's MCP server lets you search companies, start campaigns, find people and approve emails from a chat. ChatGPT and Claude.ai connect with its URL and a sign-in, Claude Code and Cursor with an API key.
 
+[![Splee MCP server on Glama](https://glama.ai/mcp/servers/Iweisc/splee/badges/score.svg)](https://glama.ai/mcp/servers/Iweisc/splee)
+
 ## Configuration
 
 With Docker, settings go in the `.env` beside `docker-compose.yml`. From source, the backend reads `backend/.env`, and the frontend reads its own environment.
