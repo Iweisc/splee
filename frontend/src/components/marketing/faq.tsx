@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 const questions: { q: string; a: React.ReactNode }[] = [
   {
     q: "How does Splee work?",
-    a: "Give it your website. A Claude agent researches your company, your competitors and your likely buyers on the web, proposes campaigns, finds matching companies and decision makers, and writes each person a personal email. Once you connect a mailbox and start a campaign, it sends on your schedule, follows up, reads replies and answers interested leads with your booking link.",
+    a: "Give it your website. An AI agent researches your company, your competitors and your likely buyers on the web, proposes campaigns, finds matching companies and decision makers, and writes each person a personal email. Once you connect a mailbox and start a campaign, it sends on your schedule, follows up, reads replies and answers interested leads with your booking link.",
   },
   {
     q: "Will it work for my business?",
@@ -21,7 +21,7 @@ const questions: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "How much does Splee cost?",
-    a: "Nothing. Splee is free and open source under the AGPL-3.0, and you run it on your own machine or server. Research and writing use your own Claude account, and emails go out through your own mailboxes, so those are the only costs.",
+    a: "Nothing. Splee is free and open source under the AGPL-3.0, and you run it on your own machine or server. Research and writing use your own Claude or ChatGPT plan, and emails go out through your own mailboxes, so those are the only costs.",
   },
   {
     q: "Which countries and languages can I target?",
@@ -29,11 +29,11 @@ const questions: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Whose mailboxes send the emails? Will they land in spam?",
-    a: "Your own. You connect mailboxes over SMTP and IMAP, and Splee checks their MX, SPF and DMARC records. Each mailbox has a daily sending limit and every email includes an unsubscribe link. Inbox placement depends on your domain's reputation, so nobody can guarantee it.",
+    a: "Your own. You connect mailboxes over SMTP and IMAP, and Splee checks their MX, SPF and DMARC records. Each mailbox has a daily sending limit and every outreach email includes an unsubscribe link. Inbox placement depends on your domain's reputation, so nobody can guarantee it.",
   },
   {
     q: "Where do the leads come from?",
-    a: "Live web research. For each campaign the agent searches the web with Claude, reads company sites and public pages, and picks the people who fit. Splee doesn't have its own contact database. If you already have a list, import it as a CSV after you sign up.",
+    a: "Live web research. For each campaign the agent searches the web, reads company sites and public pages, and picks the people who fit. Splee doesn't have its own contact database. If you already have a list, import it as a CSV after you sign up.",
   },
   {
     q: "What results can I expect?",

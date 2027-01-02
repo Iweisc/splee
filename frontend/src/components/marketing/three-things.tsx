@@ -1,7 +1,7 @@
 const things = [
   {
     title: "Every lead researched live",
-    body: "The agent reads each company's site and public pages with Claude before it writes a word",
+    body: "The agent reads each company's site and public pages before it writes a word",
     tilt: "lg:-rotate-1",
   },
   {
@@ -11,7 +11,7 @@ const things = [
   },
   {
     title: "Yours to run",
-    body: "Run it yourself with your own Claude account and mailboxes. No credits, no per-email fees",
+    body: "Run it yourself with your own Claude or ChatGPT plan and mailboxes. No credits, no per-email fees",
     tilt: "lg:rotate-1",
   },
 ];
@@ -19,7 +19,7 @@ const things = [
 export function ThreeThings() {
   return (
     <section className="mx-auto w-full max-w-[1240px] px-5 pt-40">
-      <h2 className="mb-12 text-center text-4xl font-normal">Three things nobody else has</h2>
+      <h2 className="mb-12 text-center text-4xl font-normal">What makes it different</h2>
       {/* One row only from lg: at md each column is too narrow for the 34px titles, which took three lines. Stacked cards fit their text instead of a row height. */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {things.map((t) => (

@@ -4,9 +4,9 @@ import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Splee — 24/7 AI agent that finds clients while you sleep",
+  title: "Splee: finds your buyers and writes to each one",
   description:
-    "Our AI agents research the market, sharpen your ICP, find high-intent prospects, write personalized emails, and book demos.",
+    "An open-source AI agent that researches your market, finds companies and people who could buy, writes each one an email and drafts answers to the replies.",
   // The manifest is app/manifest.ts. iOS reads this and app/apple-icon.png instead when Splee is added to the home screen.
   appleWebApp: { capable: true, title: "Splee", statusBarStyle: "default" },
 };
