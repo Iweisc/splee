@@ -172,7 +172,12 @@ async fn apply_verdict(ctx: &Ctx, t: &Thread, verdict: &Verdict) -> anyhow::Resu
                 .map(|d| d.and_utc())
                 .filter(|d| *d > Utc::now())
                 .unwrap_or_else(|| Utc::now() + chrono::Duration::days(7));
-            sqlx::query("update leads set status = 'contacted' where id = $1 and status = 'replied'").bind(lead_id).execute(db).await?;
+            // A follow-up is only written shortly before it's due, so most of the time there's none yet to put off below.
+            sqlx::query("update leads set away_until = $2, status = case when status = 'replied' then 'contacted' else status end where id = $1")
+                .bind(lead_id)
+                .bind(back)
+                .execute(db)
+                .await?;
             sqlx::query(
                 "update email_messages set scheduled_for = greatest(coalesce(scheduled_for, now()), $2)
                  where lead_id = $1 and kind = 'follow_up' and status in ('draft', 'approved', 'scheduled')",
@@ -564,5 +569,52 @@ mod tests {
         assert_eq!(retried().await, 0);
         let status: String = sqlx::query_scalar("select status from leads where id = $1").bind(lead.id).fetch_one(&db).await.unwrap();
         assert_eq!(status, "unsubscribed");
+    }
+
+    #[sqlx::test]
+    #[ignore = "needs Postgres"]
+    async fn a_lead_who_was_away_is_followed_up_once_they_are_back(db: PgPool) {
+        let c = seed(&db, 0).await;
+        sqlx::query("insert into project_settings (project_id, paused, follow_ups) values ($1, false, '[{\"delay_days\": 3, \"enabled\": true}]')")
+            .bind(c.project)
+            .execute(&db)
+            .await
+            .unwrap();
+        let lead = add_leads(&db, &c, 1).await.remove(0);
+        sqlx::query(
+            "insert into email_messages (project_id, lead_id, segment_id, direction, kind, status, sent_at, created_at)
+             values ($1, $2, $3, 'outbound', 'initial', 'sent', now() - interval '4 days', now() - interval '4 days')",
+        )
+        .bind(c.project)
+        .bind(lead.id)
+        .bind(c.segment)
+        .execute(&db)
+        .await
+        .unwrap();
+        sqlx::query("update leads set status = 'replied' where id = $1").bind(lead.id).execute(&db).await.unwrap();
+        let state = crate::autopilot::tests::state(db.clone());
+        let follow_ups = async || {
+            crate::mail::sender::schedule_follow_ups(&state).await.unwrap();
+            let queued: i64 = sqlx::query_scalar("select count(*) from agent_runs where kind = 'write_emails'").fetch_one(&db).await.unwrap();
+            queued
+        };
+
+        // No follow-up was written yet when the automatic reply came, so there's none to put off.
+        let message = reply(&db, c.project, lead.id, "I'm out of the office.").await;
+        let back = (chrono::Utc::now() + chrono::Duration::days(5)).format("%Y-%m-%d").to_string();
+        let ctx = run(&db, c.project, "classify_reply", message, json!({ "classification": "ooo", "reason": "Away.", "return_date": back })).await;
+        classify_run(&ctx).await.unwrap();
+        assert_eq!(follow_ups().await, 0, "they're still away");
+
+        // One sorted before Splee kept the date stays ended.
+        sqlx::query("update leads set away_until = null").execute(&db).await.unwrap();
+        assert_eq!(follow_ups().await, 0);
+
+        sqlx::query("update leads set away_until = now() - interval '1 hour'").execute(&db).await.unwrap();
+        // They're back, but have answered since.
+        let answer = reply(&db, c.project, lead.id, "Not sure yet, let me think.").await;
+        assert_eq!(follow_ups().await, 0);
+        sqlx::query("delete from email_messages where id = $1").bind(answer).execute(&db).await.unwrap();
+        assert_eq!(follow_ups().await, 1);
     }
 }

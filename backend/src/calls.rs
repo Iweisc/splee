@@ -15,7 +15,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::agent::{self, kind};
-use crate::mail::{COMPANY_REPLIED, FOLLOW_UPS};
+use crate::mail::{ANSWERED, BACK, COMPANY_REPLIED, FOLLOW_UPS};
 use crate::models::{Call, Lead, Ts};
 use crate::phone;
 use crate::state::AppState;
@@ -358,7 +358,7 @@ pub async fn schedule(db: &PgPool) -> sqlx::Result<u64> {
              and jsonb_typeof({FOLLOW_UPS}) = 'array' and jsonb_array_length({FOLLOW_UPS}) > last.step
              and {FOLLOW_UPS} -> last.step ->> 'kind' = 'call'
              and coalesce(({FOLLOW_UPS} -> last.step ->> 'enabled')::boolean, false)
-             and not exists (select 1 from email_messages i where i.lead_id = l.id and i.direction = 'inbound')
+             and not {ANSWERED} and {BACK}
              and not {COMPANY_REPLIED}
          )
          insert into calls (project_id, lead_id, segment_id, kind, step, instructions, owner_id, status, due_at, to_number, closed_at, cancel_reason)
@@ -384,7 +384,7 @@ pub async fn cancel_stale(db: &PgPool, project: Option<Uuid>) -> sqlx::Result<u6
                  when l.status = 'meeting_booked' then 'They booked a meeting'
                  when l.status = 'not_interested' then 'Marked not interested'
                  when o.kind = 'sequence' and (l.status in ('replied', 'hot')
-                   or exists (select 1 from email_messages i where i.lead_id = l.id and i.direction = 'inbound')) then 'They replied'
+                   or {ANSWERED}) then 'They replied'
                end as why
                from calls o join leads l on l.id = o.lead_id join projects p on p.id = o.project_id
                where o.status = 'open' and ($1::uuid is null or o.project_id = $1)) r
