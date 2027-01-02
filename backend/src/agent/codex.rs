@@ -27,6 +27,10 @@ const FEATURES_OFF: [&str; 8] = ["shell_tool", "unified_exec", "hooks", "plugins
 const ANSWER_RULES: &str =
     "Your answer is read by a program. Never add citations, source links or markdown to its values unless the task asks for them.";
 
+const SIGN_IN: &str = "On the server, run `docker compose exec api codex login --device-auth`. For an OpenAI API key, run \
+                       `docker compose exec -T api codex login --with-api-key` with the key on its standard input. If you don't use Docker, \
+                       leave out the part before `codex`. Then try again.";
+
 const INITIALIZE: u64 = 1;
 const ACCOUNT: u64 = 2;
 const THREAD: u64 = 3;
@@ -54,10 +58,7 @@ pub async fn run(
     codex.send(&json!({"method": "initialized"})).await?;
     let account = codex.request(ACCOUNT, "account/read", json!({})).await?;
     if account["account"].is_null() && account["requiresOpenaiAuth"] == true {
-        bail!(
-            "Splee isn't signed in to Codex. On the server, run `docker compose exec api codex login --device-auth`, or `codex login` if you \
-             don't use Docker. Then try again."
-        );
+        bail!("Splee isn't signed in to Codex. {SIGN_IN}");
     }
     let thread = codex.request(THREAD, "thread/start", thread(call, model, &tools.specs)).await?;
     let input = json!([{"type": "text", "text": wire_names(&task(call, prompt)), "text_elements": []}]);
@@ -96,6 +97,10 @@ pub async fn run(
                     _ => answer = text.to_string(),
                 }
             }
+            // Codex retries a turned down sign-in for 20 seconds. That can renew a ChatGPT one, but a wrong API key stays wrong.
+            "error" if turned_down(&params["error"]) && (params["willRetry"] == false || account["account"]["type"] == "apiKey") => {
+                bail!("OpenAI turned down Splee's Codex sign-in. {SIGN_IN}");
+            }
             "thread/tokenUsage/updated" => tokens_usd = usd(model, &params["tokenUsage"]["total"]),
             "turn/completed" => {
                 let cost = tokens_usd + searches as f64 * SEARCH_USD;
@@ -121,6 +126,12 @@ pub async fn run(
             return Ok(Attempt { output: None, cost, error: Some(format!("it reached its limit after {steps} tool calls and ${cost:.2}")) });
         }
     }
+}
+
+/// Whether OpenAI answered 401. Codex gives the status inside whichever step failed, or only says `unauthorized`.
+fn turned_down(error: &Value) -> bool {
+    let info = &error["codexErrorInfo"];
+    info == "unauthorized" || info.as_object().into_iter().flatten().any(|(_, step)| step["httpStatusCode"] == 401)
 }
 
 fn thread(call: &Call, model: &str, tools: &[Value]) -> Value {
@@ -295,7 +306,7 @@ impl Codex {
 mod tests {
     use serde_json::json;
 
-    use super::{parse, runs, usd};
+    use super::{parse, runs, turned_down, usd};
 
     #[test]
     fn only_gpt_models_run_on_codex() {
@@ -316,6 +327,15 @@ mod tests {
         assert!(parse("{\"kind\": \"hot\", \"scores\": [5, 101]}", &schema).unwrap_err().to_string().contains("101 is outside"));
         assert!(parse("{\"kind\": \"hot\", \"scores\": [5, 6, 7]}", &schema).unwrap_err().to_string().contains("maxItems"));
         assert!(parse("Here you go", &schema).unwrap_err().to_string().contains("was not JSON"));
+    }
+
+    #[test]
+    fn a_wrong_key_is_told_apart_from_a_lost_connection() {
+        // What Codex 0.180 sends for a wrong API key, while it retries and when it gives up.
+        assert!(turned_down(&json!({"codexErrorInfo": {"responseStreamDisconnected": {"httpStatusCode": 401}}})));
+        assert!(turned_down(&json!({"codexErrorInfo": {"httpConnectionFailed": {"httpStatusCode": 401}}})));
+        assert!(!turned_down(&json!({"codexErrorInfo": {"responseStreamDisconnected": {"httpStatusCode": null}}})));
+        assert!(!turned_down(&json!({"codexErrorInfo": "usageLimitExceeded"})));
     }
 
     #[test]
