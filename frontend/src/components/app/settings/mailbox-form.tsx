@@ -373,7 +373,8 @@ export function MailboxForm({
             <div>
               <p className="text-sm font-medium text-foreground">Hold campaigns until warm</p>
               <p className="mt-1 text-xs text-pretty text-muted-foreground">
-                No campaign emails in the first 14 days of warmup, or while its warmup emails land in spam.
+                No campaign emails in the first 14 days of warmup, or while its warmup emails land in spam. A mailbox with no other to warm up
+                with isn't held.
               </p>
             </div>
             <Switch checked={m.hold_until_warm} onChange={(hold_until_warm) => set({ hold_until_warm })} label="Hold campaigns until warm" />

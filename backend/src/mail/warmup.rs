@@ -41,6 +41,10 @@ const FLAG_SHARE: usize = 20;
 /// stopped mailbox sends nothing, warmup included.
 const POOL: &str = "m.warmup and m.status = 'active' and m.imap_host <> ''";
 
+/// Whether another mailbox is in the pool for mailbox `m` to trade warmup emails with. Keep in sync with POOL.
+pub const HAS_PEERS: &str = "exists (select 1 from mailboxes o where o.id <> m.id and lower(o.email::text) <> lower(m.email::text)
+                                     and o.warmup and o.status = 'active' and o.imap_host <> '')";
+
 /// Warmup emails mailbox `m` sent today, as a subquery. A warming mailbox's campaign and warmup emails together stay
 /// under its total_daily_limit.
 pub const WARMUP_SENT_TODAY: &str =
@@ -647,9 +651,8 @@ pub async fn health(db: &sqlx::PgPool, org_id: Uuid) -> sqlx::Result<Vec<WarmupH
                 (select count(*) from warmup_emails x where x.to_mailbox_id = m.id and x.landed_at > now() - interval '14 days') as received,
                 (select count(*) from warmup_emails x where x.from_mailbox_id = m.id and x.landed = 'inbox' and x.sent_at > now() - interval '14 days') as inbox,
                 (select count(*) from warmup_emails x where x.from_mailbox_id = m.id and x.landed = 'spam' and x.sent_at > now() - interval '14 days') as spam,
-                exists (select 1 from mailboxes o where o.id <> m.id and {}) as has_peers
+                {HAS_PEERS} as has_peers
          from mailboxes m where m.org_id = $1 and m.warmup order by m.created_at",
-        POOL.replace("m.", "o."),
     ))
     .bind(org_id)
     .fetch_all(db)

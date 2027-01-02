@@ -63,7 +63,7 @@ export function warmupStatus(m: Mailbox, h?: WarmupHealth): WarmupStatus {
   if (m.status === "error") return { tone: "red", label: "Stopped" };
   if (!h) return { tone: "neutral", label: "Starting" };
   if (landingInSpam(h)) return { tone: "amber", label: "Landing in spam" };
-  if (!h.has_peers && !h.day) return { tone: "neutral", label: "Waiting for a second mailbox" };
+  if (!h.has_peers && !h.day) return { tone: "neutral", label: "Needs a second mailbox" };
   if (!h.day) return { tone: "neutral", label: "Starting today" };
   if (h.day <= HOLD_DAYS) return { tone: "blue", label: `Warming up, day ${h.day} of ~${HOLD_DAYS}` };
   return { tone: "green", label: "Ready" };
@@ -72,5 +72,8 @@ export function warmupStatus(m: Mailbox, h?: WarmupHealth): WarmupStatus {
 /** Whether campaigns from it wait for warmup right now. Keep in sync with mailboxes_with_room in sender.rs. */
 export function heldForWarmup(m: Mailbox, h?: WarmupHealth): boolean {
   if (!m.warmup || !m.hold_until_warm) return false;
-  return !h?.day || h.day <= HOLD_DAYS || landingInSpam(h);
+  if (!h) return true;
+  // One that can't start warming up would wait forever, so it isn't held.
+  if (!h.day) return h.has_peers && !!m.imap_host;
+  return h.day <= HOLD_DAYS || landingInSpam(h);
 }

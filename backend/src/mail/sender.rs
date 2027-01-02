@@ -7,7 +7,7 @@ use chrono_tz::Tz;
 use serde_json::json;
 use uuid::Uuid;
 
-use super::warmup::{HOLD_DAYS, LANDING_IN_SPAM, WARMUP_SENT_TODAY};
+use super::warmup::{HAS_PEERS, HOLD_DAYS, LANDING_IN_SPAM, WARMUP_SENT_TODAY};
 use super::providers::{self, Family};
 use super::{attachments, dns, smtp};
 use crate::agent::{self, kind};
@@ -473,7 +473,8 @@ const IN_GAP: &str = "(m.min_gap_minutes > 0 and exists (select 1 from email_mes
 
 /// Mailboxes of the org that may still send campaigns today, least used first. A warming mailbox also stays under its
 /// total with today's warmup emails. One held until warm sends none in its first 14 days of warmup, or while its warmup
-/// emails land in spam. With `spaced`, so is one that sent within its min_gap_minutes: a first email goes from another
+/// emails land in spam. One that can't start warming up, with no other mailbox to trade emails with or no IMAP, isn't held, or it
+/// would never send. With `spaced`, so is one that sent within its min_gap_minutes: a first email goes from another
 /// mailbox, a follow-up waits for its thread's, and a reply still goes (pick_from).
 pub(crate) async fn mailboxes_with_room(db: &sqlx::PgPool, org_id: Uuid, spaced: bool) -> anyhow::Result<Vec<Mailbox>> {
     Ok(sqlx::query_as::<_, Mailbox>(&format!(
@@ -482,7 +483,9 @@ pub(crate) async fn mailboxes_with_room(db: &sqlx::PgPool, org_id: Uuid, spaced:
                             where e.mailbox_id = m.id and e.status = 'sent' and e.sent_at >= date_trunc('day', now())) t on true
          where m.org_id = $1 and m.status = 'active' and coalesce(t.sent, 0) < {TODAY_LIMIT}
            and (not m.warmup or coalesce(t.sent, 0) + ({WARMUP_SENT_TODAY}) < m.total_daily_limit)
-           and not (m.warmup and m.hold_until_warm and (coalesce(current_date - m.warmup_started_on, 0) < {HOLD_DAYS} or {LANDING_IN_SPAM}))
+           and not (m.warmup and m.hold_until_warm and (
+             case when m.warmup_started_on is null then m.imap_host <> '' and {HAS_PEERS} else current_date - m.warmup_started_on < {HOLD_DAYS} end
+             or {LANDING_IN_SPAM}))
            and not ($2 and {IN_GAP})
          order by coalesce(t.sent, 0), t.last_sent nulls first",
     ))
@@ -1602,6 +1605,21 @@ mod tests {
         // Without warmup, only the daily limit counts, like before warmup existed.
         set("update mailboxes set warmup = false where id = $1").await.unwrap();
         assert!(has_room().await);
+
+        // Nobody to warm up with, so there's nothing to wait for. Once there is, it waits.
+        set("update mailboxes set warmup = true, total_daily_limit = 1000, hold_until_warm = true, warmup_started_on = null, imap_host = 'imap.alpha.test' where id = $1")
+            .await
+            .unwrap();
+        assert!(has_room().await, "the only mailbox warming up");
+        sqlx::query("update mailboxes set status = 'active', warmup = true, hold_until_warm = true, warmup_started_on = null, imap_host = 'imap.beta.test' where id = $1")
+            .bind(peer)
+            .execute(&db)
+            .await
+            .unwrap();
+        assert!(!has_room().await, "two that warm each other up");
+        set("update mailboxes set imap_host = '' where id = $1").await.unwrap();
+        assert_eq!(mailboxes_with_room(&db, org, true).await.unwrap().len(), 2, "without IMAP on one of them, neither can warm up");
+        sqlx::query("update mailboxes set status = 'paused' where id = $1").bind(peer).execute(&db).await.unwrap();
 
         // Held until warm: on day 6 of warmup no campaign goes out.
         set("update mailboxes set warmup = true, total_daily_limit = 1000, hold_until_warm = true, warmup_started_on = current_date - 5 where id = $1")

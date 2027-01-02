@@ -409,6 +409,7 @@ function Warmup({
       {m.warmup && health && !health.has_peers && !health.day && (
         <p className="mt-2 text-xs text-pretty text-muted-foreground">
           Warmup trades emails with the other mailboxes warming up on this Splee. Turn it on for a second mailbox, ideally on another domain.
+          {m.hold_until_warm && " Until then, campaigns go out from this one without warmup."}
         </p>
       )}
       {m.warmup && !m.imap_host && (
