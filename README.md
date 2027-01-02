@@ -47,7 +47,7 @@ To update, run `docker compose pull && docker compose up -d`.
 
 ### Use ChatGPT instead
 
-Run these in place of the last two commands. Splee then works through OpenAI's Codex:
+Turn on device code login in ChatGPT's security settings. In a managed workspace, an admin does that. Then run these in place of the last two commands, and Splee works through OpenAI's Codex:
 
 ```sh
 echo "AGENT_MODEL=gpt-6.2-sol" >> .env
