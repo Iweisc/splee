@@ -5,7 +5,7 @@ use anyhow::Context;
 use reqwest::{Method, Url};
 use serde_json::{Value, json};
 
-use super::{client, split_name};
+use super::{client, split_name, try_twice};
 use crate::models::Lead;
 
 const API: &str = "https://api.affinity.co";
@@ -21,7 +21,7 @@ async fn call(token: &str, method: Method, url: Url, body: Option<Value>) -> any
     if let Some(body) = body {
         request = request.json(&body);
     }
-    let res = request.send().await.map_err(reqwest::Error::without_url)?;
+    let res = try_twice(request).await.map_err(reqwest::Error::without_url)?;
     let status = res.status();
     let text = res.text().await.unwrap_or_default();
     let body: Value = serde_json::from_str(&text).unwrap_or_default();

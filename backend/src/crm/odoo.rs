@@ -5,7 +5,7 @@
 use anyhow::Context;
 use serde_json::{Value, json};
 
-use super::{note_html, site_root};
+use super::{note_html, site_root, try_twice};
 use crate::hooks;
 use crate::models::Lead;
 
@@ -20,7 +20,7 @@ async fn call(token: &str, path: &str, body: Value) -> anyhow::Result<Value> {
     let root = site_root(site).context("the site URL should look like https://acme.odoo.com")?;
     let url = root.join(&format!("json/2/{path}"))?;
     let request = hooks::public_client(&url).await?.post(url).bearer_auth(key).json(&body);
-    let res = match request.send().await {
+    let res = match try_twice(request).await {
         Err(e) if e.is_connect() => anyhow::bail!("couldn't reach {}, so check the site URL", root.host_str().unwrap_or_default()),
         res => res.map_err(reqwest::Error::without_url)?,
     };

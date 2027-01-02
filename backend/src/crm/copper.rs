@@ -5,7 +5,7 @@ use anyhow::Context;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use super::client;
+use super::{client, try_twice};
 use crate::models::Lead;
 
 const API: &str = "https://api.copper.com/developer_api/v1";
@@ -27,7 +27,7 @@ async fn call(token: &str, method: Method, path: &str, body: Option<Value>) -> a
     if let Some(body) = body {
         request = request.json(&body);
     }
-    let res = request.send().await.map_err(reqwest::Error::without_url)?;
+    let res = try_twice(request).await.map_err(reqwest::Error::without_url)?;
     let status = res.status();
     anyhow::ensure!(status != StatusCode::UNAUTHORIZED, "the email or API key was rejected");
     if status == StatusCode::NOT_FOUND {

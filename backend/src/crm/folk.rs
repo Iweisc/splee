@@ -5,7 +5,7 @@ use anyhow::Context;
 use reqwest::Url;
 use serde_json::{Value, json};
 
-use super::{client, split_name};
+use super::{client, split_name, try_twice};
 use crate::models::Lead;
 
 const API: &str = "https://api.folk.app/v1";
@@ -18,7 +18,7 @@ pub async fn check(token: &str) -> anyhow::Result<()> {
 /// folk explains a failure in `error.message`, which reads better than the status and the URL, and the search URL holds
 /// the lead's email.
 async fn call(request: reqwest::RequestBuilder) -> anyhow::Result<Value> {
-    let res = request.send().await.map_err(reqwest::Error::without_url)?;
+    let res = try_twice(request).await.map_err(reqwest::Error::without_url)?;
     let status = res.status();
     let body: Value = res.json().await.unwrap_or_default();
     anyhow::ensure!(status.is_success(), "{}", body["error"]["message"].as_str().unwrap_or(status.as_str()));

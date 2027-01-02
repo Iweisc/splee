@@ -5,7 +5,7 @@ use anyhow::Context;
 use reqwest::{Method, Url};
 use serde_json::{Value, json};
 
-use super::{client, note_html, split_name};
+use super::{client, note_html, split_name, try_twice};
 use crate::models::Lead;
 
 /// Checks the URL and key reach an Insightly user, before they're saved.
@@ -34,7 +34,7 @@ async fn call(token: &str, method: Method, path: &str, query: &[(&str, &str)], b
     if let Some(body) = body {
         request = request.json(&body);
     }
-    let res = match request.send().await {
+    let res = match try_twice(request).await {
         Err(e) if e.is_connect() => anyhow::bail!("couldn't reach {root}, so check the API URL"),
         res => res.map_err(reqwest::Error::without_url)?,
     };

@@ -222,24 +222,30 @@ const RETRY_AFTER: Duration = if cfg!(test) { Duration::from_millis(10) } else {
 #[error("the API key or token is wrong or was revoked")]
 struct Unauthorized;
 
-/// Sends the request and turns a failure into a plain message: a 401 is Unauthorized, and anything else gives the CRM's own
-/// message, or the status. Salesforce puts it in a list and Dynamics and Zoho one level down. reqwest's own errors quote the
-/// URL, which can hold the lead's email and reads like noise on the integrations page.
-///
-/// A CRM that couldn't be reached or is too busy gets it once more, so a short outage doesn't lose a hot lead. Only those: after a
-/// timeout or a 502 the CRM may have saved it, and a second try would add the note twice.
-async fn send(request: reqwest::RequestBuilder) -> anyhow::Result<reqwest::Response> {
+/// Sends the request, and once more when the CRM couldn't be reached or is too busy, so a short outage doesn't lose a hot lead. Only
+/// then: after a timeout or a 502 the CRM may have saved it, and a second try would add the note twice. Every request to a CRM goes
+/// through here.
+async fn try_twice(request: reqwest::RequestBuilder) -> reqwest::Result<reqwest::Response> {
     let again = request.try_clone();
-    let mut sent = request.send().await;
+    let sent = request.send().await;
     let refused = match &sent {
         Ok(res) => matches!(res.status(), reqwest::StatusCode::TOO_MANY_REQUESTS | reqwest::StatusCode::SERVICE_UNAVAILABLE),
         Err(e) => e.is_connect(),
     };
-    if let (true, Some(again)) = (refused, again) {
-        tokio::time::sleep(RETRY_AFTER).await;
-        sent = again.send().await;
+    match again {
+        Some(again) if refused => {
+            tokio::time::sleep(RETRY_AFTER).await;
+            again.send().await
+        }
+        _ => sent,
     }
-    let res = sent.map_err(reqwest::Error::without_url)?;
+}
+
+/// Sends the request and turns a failure into a plain message: a 401 is Unauthorized, and anything else gives the CRM's own
+/// message, or the status. Salesforce puts it in a list and Dynamics and Zoho one level down. reqwest's own errors quote the
+/// URL, which can hold the lead's email and reads like noise on the integrations page.
+async fn send(request: reqwest::RequestBuilder) -> anyhow::Result<reqwest::Response> {
+    let res = try_twice(request).await.map_err(reqwest::Error::without_url)?;
     let status = res.status();
     if status.is_success() {
         return Ok(res);
@@ -324,6 +330,15 @@ mod tests {
         assert_eq!(root(" erp.acme.com "), "https://erp.acme.com/");
         assert_eq!(root("http://10.0.0.5:8069/web#action=1"), "http://10.0.0.5:8069/");
         assert_eq!(root("not a url"), "");
+    }
+
+    #[test]
+    fn every_crm_sends_through_try_twice() {
+        for file in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/crm")).unwrap() {
+            let path = file.unwrap().path();
+            let sends_itself = std::fs::read_to_string(&path).unwrap().contains(concat!(".send()", ".await"));
+            assert!(!sends_itself || path.ends_with("mod.rs"), "{} sends without the retry", path.display());
+        }
     }
 
     #[tokio::test]

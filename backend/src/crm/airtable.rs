@@ -5,7 +5,7 @@ use anyhow::Context;
 use reqwest::{Method, Url};
 use serde_json::{Value, json};
 
-use super::client;
+use super::{client, try_twice};
 use crate::airtable::{API, Ids};
 use crate::models::Lead;
 
@@ -66,7 +66,7 @@ async fn call(client: &reqwest::Client, key: &str, method: Method, url: Url, bod
     if let Some(body) = body {
         request = request.json(&body);
     }
-    let res = request.send().await.map_err(reqwest::Error::without_url)?;
+    let res = try_twice(request).await.map_err(reqwest::Error::without_url)?;
     let status = res.status();
     anyhow::ensure!(status != reqwest::StatusCode::UNAUTHORIZED, "the token was rejected");
     let body: Value = res.json().await.unwrap_or_default();
