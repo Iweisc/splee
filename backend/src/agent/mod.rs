@@ -9,6 +9,7 @@ pub mod briefs;
 pub mod buyers;
 pub mod call_prep;
 pub mod churn;
+mod codex;
 pub mod coaching;
 mod calls;
 mod channels;

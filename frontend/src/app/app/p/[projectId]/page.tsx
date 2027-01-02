@@ -263,10 +263,10 @@ function Stats({ projectId }: { projectId: string }) {
       label: "Spend",
       value: t && money(t.spend_micros),
       note: t && t.cost_per_hot_micros !== null ? `${money(t.cost_per_hot_micros)} per hot lead` : undefined,
-      // On a Claude subscription nothing is billed per run, so make clear what the AI figure means.
+      // On a subscription nothing is billed per run, so make clear what the AI figure means.
       title:
         t &&
-        `AI ${money(t.ai_cost_micros)} · Email ${money(t.email_cost_micros)}\n\nAI is what Claude Code reports for the agent's runs. On a Claude subscription that's the equivalent API price, not a bill. Email is the cost per email you set on each mailbox.`,
+        `AI ${money(t.ai_cost_micros)} · Email ${money(t.email_cost_micros)}\n\nAI is the agent's runs at API prices. On a Claude or ChatGPT subscription that's an equivalent, not a bill. Email is the cost per email you set on each mailbox.`,
     },
   ];
 

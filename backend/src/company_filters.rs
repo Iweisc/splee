@@ -96,7 +96,7 @@ impl Model for Claude {
                 "required": fields,
             });
             let call = Call {
-                model: Some(crate::chat::MODEL.into()),
+                small: true,
                 // The structured answer is a turn of its own.
                 max_turns: 2,
                 budget_usd: BUDGET,
@@ -136,7 +136,7 @@ pub async fn describe(state: &AppState, model: &dyn Model, org_id: Uuid, query: 
     let (answer, cost) = model.answer(state, SYSTEM, &prompt).await?;
     // Calls outside a run, like the support assistant's, have no agent_runs row to add the cost to, so the log is the record.
     tracing::info!(%org_id, cost_usd = cost, "turned a description into company filters");
-    let answer = answer.ok_or_else(|| anyhow!("Claude gave no filters"))?;
+    let answer = answer.ok_or_else(|| anyhow!("the model gave no filters"))?;
     // The prompt lists only the most common categories, but any category a company has is searchable.
     let mut known = categories.to_vec();
     let category = category_key(&answer.category);

@@ -55,6 +55,7 @@ jobs:
           curl -fsS http://127.0.0.1:3333/ -o /dev/null
           curl -fsS http://127.0.0.1:3333/api/auth/signup -H 'content-type: application/json' -d '{"email":"ci@example.com","password":"correct-horse-battery"}' -o /dev/null
           docker compose exec -T api claude --version
+          docker compose run --rm -T -e AGENT_MODEL=gpt-6.2-sol api codex --version
       - if: failure()
         working-directory: deploy
         run: docker compose logs

@@ -96,7 +96,7 @@ export default function RunsPage({ params }: PageProps<"/app/p/[projectId]/runs"
     <>
       <PageHeader
         title="Agent runs"
-        description="What the agent did for this project and what each run cost. Costs are what Claude Code reports, so on a Claude subscription they're the equivalent API price. Shows the latest 50."
+        description="What the agent did for this project and what each run cost. Costs are at API prices, so on a Claude or ChatGPT subscription they're an equivalent, not a bill. Shows the latest 50."
       />
       <PageBody>
         {error ? (

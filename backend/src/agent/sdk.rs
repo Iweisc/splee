@@ -1,5 +1,5 @@
-//! One Claude call: a prompt in, a typed JSON answer out. Drives the local `claude` CLI through
-//! claude-agent-sdk-rs and turns its tool calls into run events.
+//! One model call: a prompt in, a typed JSON answer out. Drives the local `claude` CLI through claude-agent-sdk-rs, or
+//! `codex` through codex.rs, and turns its tool calls into run events.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -13,12 +13,14 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{
-    Ctx, ask, bluesky, channels, directory, discourse, hashnode, hiring, lemmy, linkedin, mastodon, nostr, places, reddit, stackexchange, threads, tumblr, x,
-    youtube,
+    Ctx, ask, bluesky, channels, codex, directory, discourse, hashnode, hiring, lemmy, linkedin, mastodon, nostr, places, reddit, stackexchange, threads,
+    tumblr, x, youtube,
 };
 use crate::events;
 use crate::state::AppState;
 
+/// What `Call::small` runs on. codex.rs has its own.
+const SMALL_MODEL: &str = "claude-haiku-5-5";
 const WEB_TOOLS: [&str; 2] = ["WebSearch", "WebFetch"];
 
 pub struct Call {
@@ -41,8 +43,8 @@ pub struct Call {
     /// research call gets otherwise.
     pub servers: HashMap<String, McpServerConfig>,
     pub server_tools: Vec<String>,
-    /// AGENT_MODEL unless set.
-    pub model: Option<String>,
+    /// Runs on the small, cheap model instead of AGENT_MODEL.
+    pub small: bool,
 }
 
 impl Call {
@@ -62,7 +64,7 @@ impl Call {
             timeout: Duration::from_secs(6 * 60),
             servers: HashMap::new(),
             server_tools: vec![],
-            model: None,
+            small: false,
         }
     }
 
@@ -82,18 +84,18 @@ impl Call {
             timeout: Duration::from_secs(2 * 60),
             servers: HashMap::new(),
             server_tools: vec![],
-            model: None,
+            small: false,
         }
     }
 }
 
-struct Attempt {
-    output: Option<Value>,
-    cost: f64,
-    error: Option<String>,
+pub(super) struct Attempt {
+    pub output: Option<Value>,
+    pub cost: f64,
+    pub error: Option<String>,
 }
 
-/// Runs the call, retrying once when Claude ends without a structured answer that parses as `T`.
+/// Runs the call, retrying once when the model ends without a structured answer that parses as `T`.
 /// With a run context, tool calls become events and the cost is added to the run.
 pub async fn ask<T: DeserializeOwned>(state: &AppState, run: Option<&Ctx>, call: &Call) -> anyhow::Result<T> {
     let mut problem = String::new();
@@ -121,9 +123,14 @@ pub async fn ask<T: DeserializeOwned>(state: &AppState, run: Option<&Ctx>, call:
         if let Some(message) = sign_in_error(&problem) {
             return Err(anyhow!(message));
         }
-        tracing::warn!(try_no, %problem, "claude returned no usable answer");
+        tracing::warn!(try_no, %problem, "the model returned no usable answer");
     }
-    Err(anyhow!("Claude did not return a usable answer ({problem})"))
+    Err(anyhow!("{} did not return a usable answer ({problem})", name(state)))
+}
+
+/// What people call the agent that AGENT_MODEL picks.
+fn name(state: &AppState) -> &'static str {
+    if codex::runs(&state.cfg.agent_model) { "Codex" } else { "Claude" }
 }
 
 /// What to do about a CLI that isn't signed in or whose key was turned down. Most people who see it just installed Splee and
@@ -144,7 +151,7 @@ pub async fn ask_once<T: DeserializeOwned>(state: &AppState, call: &Call) -> any
     let attempt = once(state, None, call, call.prompt.clone()).await?;
     let parsed = attempt.output.and_then(|value| serde_json::from_value(value).ok());
     if parsed.is_none() {
-        tracing::warn!(error = ?attempt.error, "claude returned no usable answer");
+        tracing::warn!(error = ?attempt.error, "the model returned no usable answer");
     }
     Ok((parsed, attempt.cost))
 }
@@ -179,6 +186,11 @@ async fn once(state: &AppState, run: Option<&Ctx>, call: &Call, mut prompt: Stri
         allowed.push(hiring::JOB_OPENINGS.to_string());
         prompt.push_str(hiring::GUIDANCE);
     }
+    let late = || anyhow!("{} did not finish within {} minutes", name(state), call.timeout.as_secs().div_ceil(60));
+    if codex::runs(&state.cfg.agent_model) {
+        return tokio::time::timeout(call.timeout, codex::run(state, run, call, &prompt, servers, &allowed)).await.map_err(|_| late())?;
+    }
+    let model = if call.small { SMALL_MODEL } else { &state.cfg.agent_model };
     let opts = ClaudeAgentOptions::builder()
         // `tools` only picks built-in tools. MCP tools such as the X ones just need to be allowed.
         .tools(Tools::List(tools))
@@ -187,7 +199,7 @@ async fn once(state: &AppState, run: Option<&Ctx>, call: &Call, mut prompt: Stri
         // Never load the host user's ~/.claude settings, CLAUDE.md or plugins.
         .setting_sources(vec![])
         .cwd(std::env::temp_dir())
-        .model(call.model.clone().unwrap_or_else(|| state.cfg.agent_model.clone()))
+        .model(model)
         .system_prompt(call.system.clone())
         .max_turns(call.max_turns)
         .max_budget_usd(call.budget_usd)
@@ -206,7 +218,7 @@ async fn once(state: &AppState, run: Option<&Ctx>, call: &Call, mut prompt: Stri
         read_answer(state, run, client).await
     })
     .await;
-    attempt.map_err(|_| anyhow!("Claude did not finish within {} minutes", call.timeout.as_secs().div_ceil(60)))?
+    attempt.map_err(|_| late())?
 }
 
 /// Dropping a ClaudeClient does not stop the CLI: the SDK's reader task keeps it alive. So this disconnects a
@@ -249,7 +261,7 @@ async fn read_answer(state: &AppState, run: Option<&Ctx>, client: &ClaudeClient)
     Err(anyhow!("Claude CLI exited without a result"))
 }
 
-async fn report_tool(state: &AppState, ctx: &Ctx, name: &str, input: Value) {
+pub(super) async fn report_tool(state: &AppState, ctx: &Ctx, name: &str, input: Value) {
     let line = match name {
         "WebSearch" => format!("searching \"{}\"…", input["query"].as_str().unwrap_or_default()),
         "WebFetch" => format!("fetching {}…", short_url(input["url"].as_str().unwrap_or_default())),
@@ -311,7 +323,7 @@ async fn report_tool(state: &AppState, ctx: &Ctx, name: &str, input: Value) {
 
 /// Short single-line remarks ("Now checking the team page") read like progress lines. Longer text is
 /// Claude thinking out loud and stays out of the log.
-async fn report_text(state: &AppState, ctx: &Ctx, text: &str) {
+pub(super) async fn report_text(state: &AppState, ctx: &Ctx, text: &str) {
     let text = text.trim();
     if text.is_empty() || text.len() > 120 || text.contains('\n') {
         return;

@@ -75,7 +75,7 @@ const home = `
 <p>Hi,</p>
 <p><mark>You're comparing outbound tools, so I'll keep this short.</mark></p>
 <p>Splee reads your website and works out who buys from you. It finds those companies and the people who decide, writes each of them an email and <mark>sends it from your own mailbox</mark>. When someone replies, it drafts your answer with your booking link.</p>
-<p>It runs on your server with Docker. The code is open source and free. You bring a Claude subscription or an Anthropic API key.</p>
+<p>It runs on your server with Docker. The code is open source and free. You bring a Claude or ChatGPT subscription, or an API key from Anthropic or OpenAI.</p>
 <p>Want to try it on your own website?</p>
 <p>Splee</p>
 <div class="actions"><a class="button" href="#install">Install Splee</a><a class="button quiet" href="${REPO}">Read the code</a></div>
@@ -121,7 +121,7 @@ const home = `
 <h2>Before you install it</h2>
 <ul class="plain">
 <li>Splee has no contact database. It searches the web for people, so building a list takes longer than exporting one.</li>
-<li>It only works with Claude. Runs count against your Claude plan or API bill.</li>
+<li>It runs on Claude or OpenAI's Codex, not on local models. Runs count against your plan or API bill.</li>
 <li>You look after the server, the backups and the sending domains.</li>
 <li>It's a young project. The first release came out in January 2027.</li>
 </ul>
@@ -148,12 +148,12 @@ document.getElementById("copy").addEventListener("click", async (e) => {
 </script>`;
 
 const OURS = {
-  Price: "Free. You pay for your server, your mailboxes and Claude.",
+  Price: "Free. You pay for your server, your mailboxes and Claude or ChatGPT.",
   "Where it runs": "Your own server or computer",
   "Source code": "Open, under the AGPL-3.0",
   Warmup: "Your own mailboxes email each other, from 2 a day up to 40. There's no shared pool.",
   "Finding leads": "An agent searches the web. No contact database.",
-  "AI agent": "Researches, finds leads, writes and drafts replies. Runs on your Claude plan or API key.",
+  "AI agent": "Researches, finds leads, writes and drafts replies. Runs on your Claude or ChatGPT plan, or an API key.",
   LinkedIn: "Yes, through a Unipile account you pay for separately",
 };
 
@@ -263,7 +263,7 @@ function comparison(r) {
 <p class="source">${r.name}'s details come from <a href="${r.source}">its pricing page</a>, checked on ${CHECKED}. If something is out of date, please <a href="${REPO}/issues">open an issue</a>.</p>
 ${r.move ? MOVE(r.name) : `<h2>Moving from ${r.name}</h2><p>Export your contacts from ${r.name} as a CSV file and import it into a Splee campaign.</p>`}
 <h2>Try Splee</h2>
-<p>You need Docker and a Claude subscription or an Anthropic API key.</p>
+<p>You need Docker and a Claude subscription or an Anthropic API key. To use ChatGPT instead, see <a href="https://github.com/Iweisc/splee#running-on-codex">Running on Codex</a>.</p>
 <p class="actions"><a class="button" href="{root}#install">Install Splee</a><a class="button quiet" href="${REPO}">Read the code</a></p>
 </div>
 </div>`;

@@ -52,7 +52,7 @@ export default function AutopilotPage() {
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="Claude budget"
+                label="AI budget"
                 hint={status ? `${money(status.spent_micros)} spent so far, counting your own runs.` : "Counting your own runs."}
               >
                 <div className="relative">

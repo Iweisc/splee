@@ -326,7 +326,7 @@ export function endpoints(projectId: string): Endpoint[] {
         ["sending", "true or false"],
         ["daily_email_limit, daily_text_limit", "1 to 5,000 emails and 1 to 1,000 texts a day"],
         ["timezone, send_days, send_start_hour, send_end_hour", "the send window, days 1 (Monday) to 7 (Sunday)"],
-        ["autopilot, autopilot_budget_micros, autopilot_lead_cap, autopilot_auto_send", "autopilot on or off, its monthly Claude budget and new-lead cap, and whether its emails skip approval"],
+        ["autopilot, autopilot_budget_micros, autopilot_lead_cap, autopilot_auto_send", "autopilot on or off, its monthly AI budget and new-lead cap, and whether its emails skip approval"],
         ["review_window_hours", "1 to 72, or null so drafts wait for a person"],
         ["monthly_cap_micros", "$1 to $1,000,000 of email spend a month, or null for no cap"],
         ["sender_name", "the name the agent signs emails with, up to 100 characters and not an address, or empty for the team"],
@@ -1664,7 +1664,7 @@ Smile Dental,smiledental.co.uk,https://smiledental.co.uk,hello@smiledental.co.uk
       method: "GET",
       path: `/projects/${projectId}/stats`,
       summary:
-        "Lifetime results and cost of a project and each of its campaigns. Money is in micro-dollars (1,000,000 = $1). AI cost is what Claude Code reports for the agent's runs, and email cost uses each mailbox's cost per email. Runs that research the whole project count only in totals. contacted counts leads sent at least one email and replies counts leads who wrote back, not bounces, so replies over contacted is the reply rate. steps has one entry per email of the sequence that went out, step 0 being the first email: a lead's first reply counts for the last email they got before it.",
+        "Lifetime results and cost of a project and each of its campaigns. Money is in micro-dollars (1,000,000 = $1). AI cost is the agent's runs at API prices, and email cost uses each mailbox's cost per email. Runs that research the whole project count only in totals. contacted counts leads sent at least one email and replies counts leads who wrote back, not bounces, so replies over contacted is the reply rate. steps has one entry per email of the sequence that went out, step 0 being the first email: a lead's first reply counts for the last email they got before it.",
       response: `{
   "totals": {
     "leads": 240,
