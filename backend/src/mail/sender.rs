@@ -653,7 +653,6 @@ fn send_from<'a>(own_mailboxes: &'a HashMap<Uuid, Vec<Uuid>>, project: Option<&'
 }
 
 async fn deliver(state: &AppState, p: &SendingProject, own_mailboxes: &HashMap<Uuid, Vec<Uuid>>, email: EmailMessage) -> anyhow::Result<()> {
-    let org_id = p.org_id;
     let claimed = sqlx::query("update email_messages set status = 'sending' where id = $1 and status in ('approved', 'scheduled')")
         .bind(email.id)
         .execute(&state.db)
@@ -661,6 +660,26 @@ async fn deliver(state: &AppState, p: &SendingProject, own_mailboxes: &HashMap<U
     if claimed.rows_affected() == 0 {
         return Ok(());
     }
+    let id = email.id;
+    if let Err(e) = attempt(state, p, own_mailboxes, email).await {
+        tracing::error!(email_id = %id, error = ?e, "could not send an email, trying again later");
+        // It may have settled before the error, like a bounce whose suppression failed, and then keeps its status.
+        sqlx::query("update email_messages set status = 'approved', scheduled_for = now() + make_interval(mins => $2), error = $3 where id = $1 and status = 'sending'")
+            .bind(id)
+            .bind(RETRY_MINUTES)
+            .bind(format!("Splee could not send this and will try again: {e:#}"))
+            .execute(&state.db)
+            .await?;
+    }
+    Ok(())
+}
+
+/// How long an email waits after something other than a mail server stopped it, like a lookup that failed.
+const RETRY_MINUTES: i32 = 15;
+
+/// Sends an email `deliver` claimed. An error means the lead didn't get it, so it can go again.
+async fn attempt(state: &AppState, p: &SendingProject, own_mailboxes: &HashMap<Uuid, Vec<Uuid>>, email: EmailMessage) -> anyhow::Result<()> {
+    let org_id = p.org_id;
     let lead = sqlx::query_as::<_, Lead>("select * from leads where id = $1").bind(email.lead_id).fetch_one(&state.db).await?;
 
     if let Some(skip) = check_recipient(state, org_id, &email, &lead).await? {
@@ -737,7 +756,11 @@ async fn deliver(state: &AppState, p: &SendingProject, own_mailboxes: &HashMap<U
 
     match smtp::send(&transport, message).await {
         Ok(()) => {
-            record_sent(state, &email, &lead, &mb, &message_id, in_reply_to.as_deref(), &to, &cc).await?;
+            // The lead has it, so not being able to save that mustn't send it again. It stays `sending` until a restart.
+            if let Err(e) = record_sent(state, &email, &lead, &mb, &message_id, in_reply_to.as_deref(), &to, &cc).await {
+                tracing::error!(email_id = %email.id, error = ?e, "sent an email but could not record it");
+                return Ok(());
+            }
             copy_to_bcc(state, &transport, &mb, email.project_id, &raw).await;
             Ok(())
         }
@@ -1921,6 +1944,38 @@ mod tests {
         let email = load().await.unwrap();
         assert_eq!((email.status.as_str(), email.deferrals), ("failed", MAX_DEFERRALS));
         assert!(email.error.contains("kept asking"));
+    }
+
+    #[sqlx::test]
+    #[ignore = "needs Postgres"]
+    async fn an_error_puts_an_email_back_and_does_not_hold_up_the_next_one(db: PgPool) {
+        let org: Uuid = sqlx::query_scalar("insert into organizations (name) values ('Test') returning id").fetch_one(&db).await.unwrap();
+        let project: Uuid =
+            sqlx::query_scalar("insert into projects (org_id, name) values ($1, 'Test') returning id").bind(org).fetch_one(&db).await.unwrap();
+        sqlx::query("insert into project_settings (project_id) values ($1)").bind(project).execute(&db).await.unwrap();
+        for email in ["anna@brauhaus.example", "ben@brauhaus.example"] {
+            sqlx::query(
+                "with l as (insert into leads (project_id, email) values ($1, $2) returning id)
+                 insert into email_messages (project_id, lead_id, direction, kind, status) select $1, id, 'outbound', 'manual_reply', 'approved' from l",
+            )
+            .bind(project)
+            .bind(email)
+            .execute(&db)
+            .await
+            .unwrap();
+        }
+        // Every check of the do-not-contact list now fails.
+        sqlx::query("alter table suppressions rename to gone").execute(&db).await.unwrap();
+
+        super::tick(&crate::autopilot::tests::state(db.clone())).await.unwrap();
+        let emails: Vec<(String, bool, String)> = sqlx::query_as(
+            "select status, coalesce(scheduled_for > now() + interval '14 minutes', false), error from email_messages",
+        )
+        .fetch_all(&db)
+        .await
+        .unwrap();
+        assert_eq!(emails.len(), 2);
+        assert!(emails.iter().all(|(status, later, error)| status == "approved" && *later && error.contains("will try again")), "{emails:?}");
     }
 
     // Ignored by default: sqlx::test creates throwaway databases on the DATABASE_URL server, which may come from .env. See CONTRIBUTING.md.
