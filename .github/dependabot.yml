@@ -3,7 +3,7 @@ version: 2
 # someone to read what changed.
 updates:
   - package-ecosystem: npm
-    directories: [/frontend, /extension]
+    directories: [/frontend, /extension, /integrations/zapier, /integrations/n8n]
     schedule: { interval: monthly }
     groups: { npm: { update-types: [minor, patch] } }
     ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]

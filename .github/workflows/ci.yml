@@ -89,7 +89,7 @@ jobs:
       # Catches what typecheck and lint can't, like a server page importing a client component that lost its "use client".
       - run: pnpm build
 
-  extension-and-site:
+  extension-integrations-and-site:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -98,5 +98,9 @@ jobs:
           node-version: 22
       - run: npm ci && npm test && npm run -s package
         working-directory: extension
+      - run: npm ci --ignore-scripts && npm test
+        working-directory: integrations/zapier
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: integrations/n8n
       # Publishing happens in site.yml, after the merge. This catches a broken page before it.
       - run: node site/build.mjs

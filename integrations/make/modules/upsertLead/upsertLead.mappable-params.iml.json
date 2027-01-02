@@ -61,6 +61,12 @@
         "label": "City"
     },
     {
+        "name": "country_code",
+        "type": "text",
+        "label": "Country",
+        "help": "A name or a two-letter code, like Germany or DE. Splee uses it for the emails' language and sending hours."
+    },
+    {
         "name": "phone",
         "type": "text",
         "label": "Phone",
