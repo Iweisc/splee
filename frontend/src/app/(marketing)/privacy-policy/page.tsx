@@ -41,7 +41,7 @@ export default function PrivacyPolicy() {
           heading: "Third parties",
           body: (
             <p>
-              Research and writing run on Anthropic&apos;s Claude. Emails are sent through the
+              Research and writing run on Anthropic&apos;s Claude or OpenAI&apos;s Codex, whichever this copy of Splee is set up with. Emails are sent through the
               mailboxes each user connects. Nothing is sold to anyone.
             </p>
           ),

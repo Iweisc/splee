@@ -23,12 +23,12 @@ export function Hero() {
       <div className="relative z-10 flex w-full flex-col items-center px-5 pt-10 text-center md:pt-24 md:pb-16">
         <StatPill />
         <h1 className="mx-auto mb-3 max-w-[760px] text-[clamp(1.875rem,9.5vw,2.875rem)] leading-none font-normal tracking-[-0.03em] md:text-[3.75rem]">
-          Get <span className="text-brand-600">1 to 3 hot leads</span>
+          See <span className="text-brand-600">who to sell to</span>
           <br />
-          in 24 hours free
+          and what to write
         </h1>
         <div className="mb-10 flex flex-wrap items-center justify-center gap-2">
-          <span className="inline-flex items-center rounded-full bg-accent px-4 py-1.5 text-sm">No SDRs or email infra needed</span>
+          <span className="inline-flex items-center rounded-full bg-accent px-4 py-1.5 text-sm">Sends from your own mailboxes</span>
           <span className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-1.5 text-sm">
             <Code className="size-4" />
             Free and open source

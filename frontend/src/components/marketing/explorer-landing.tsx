@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { Explorer } from "./explorer";
 
 const facts = [
-  { title: "Searched live", body: "The agent searches the web with Claude for every query, so results reflect what's online today." },
+  { title: "Searched live", body: "The agent searches the web for every query, so results reflect what's online today." },
   { title: "A reason for each", body: "Every company comes with a short note on why it matches what you asked for." },
   { title: "Yours to export", body: "Download the list as CSV, or sign up and let the agent find the people and write to them." },
 ];

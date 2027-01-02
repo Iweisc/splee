@@ -8,7 +8,7 @@ const principles = [
   {
     icon: Globe,
     title: "Research happens live",
-    body: "Every company and person is researched on the public web with Claude when you run a campaign. There's no stale database behind it.",
+    body: "Every company and person is researched on the public web when you run a campaign. There's no stale database behind it.",
   },
   {
     icon: Mail,
@@ -18,7 +18,7 @@ const principles = [
   {
     icon: Code,
     title: "It's yours to run",
-    body: "Splee is free and open source under the AGPL-3.0. You host it, it uses your Claude account, and the data stays in your database.",
+    body: "Splee is free and open source under the AGPL-3.0. You host it, it uses your Claude or ChatGPT plan, and the data stays in your database.",
   },
 ];
 

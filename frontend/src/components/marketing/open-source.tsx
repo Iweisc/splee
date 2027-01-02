@@ -3,7 +3,7 @@ import { buttonClass } from "@/components/ui/button";
 import { SOURCE_URL } from "@/lib/source";
 
 const facts = [
-  { title: "No credits or fees", body: "Splee costs nothing to run beyond your own Claude account and mailboxes." },
+  { title: "No credits or fees", body: "Splee costs nothing to run beyond your own Claude or ChatGPT plan and mailboxes." },
   { title: "Your data stays put", body: "Leads, emails and replies live in your own Postgres database." },
   { title: "AGPL-3.0", body: "Read the code, change it and run it however you like. Share your changes if you host it for others." },
 ];
